@@ -864,7 +864,25 @@
     .day-modal-header h3 { font-size: 0.98rem; color: var(--accent-primary); font-weight: 800; }
 
     #editMealModal, #manualMealModal { z-index: 2150 !important; }
-    #keyAuthModal, #keySettingsModal { z-index: 2200 !important; }
+    #keyAuthModal, #keySettingsModal, #forgotPasswordModal, #notifAdminAuthModal, #notifControlModal { z-index: 2200 !important; }
+    .day-chip-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 8px; }
+    .day-chip {
+      padding: 6px 2px; border-radius: 9px; border: 1px solid var(--glass-border);
+      background: var(--bg-input); color: var(--text-sub); font-size: 0.72rem; font-weight: 800;
+      text-align: center; cursor: pointer; transition: all 0.15s ease;
+    }
+    .day-chip.selected { background: var(--accent-primary); color: #ffffff; border-color: var(--accent-primary); }
+    .notif-sched-card {
+      background: var(--bg-input); border: 1px solid var(--glass-border); border-radius: 14px;
+      padding: 10px 12px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .notif-sched-card.paused { opacity: 0.55; }
+    .notif-template-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+    .notif-template-btn {
+      padding: 7px 6px; border-radius: 10px; border: 1px dashed var(--glass-border);
+      background: var(--bg-input); color: var(--text-main); font-size: 0.72rem; font-weight: 700; cursor: pointer;
+    }
+    .notif-template-btn:active { border-color: var(--accent-primary); transform: scale(0.97); }
     #confirmModal { z-index: 2300 !important; }
 
     .meal-title { font-size: 1.05rem; font-weight: 800; margin-bottom: 8px; color: var(--text-main); }
@@ -1036,13 +1054,49 @@
       </div>
       <div style="display: flex; flex-direction: column; gap: 10px;">
         <label style="font-size: 0.82rem; font-weight: bold; color: var(--text-sub);">أدخل كلمة السر للدخول للإعدادات:</label>
-        <input type="password" class="sidebar-input" id="authPasswordInput" placeholder="كلمة السر (الافتراضية: 1234)">
+        <input type="password" class="sidebar-input" id="authPasswordInput" placeholder="أدخل كلمة السر الخاصة بك" onkeydown="if(event.key==='Enter') verifyKeyPassword()">
         <button class="btn-main" onclick="verifyKeyPassword()">دخول 🔓</button>
+        <button type="button" style="background: transparent; border: none; color: var(--accent-carbs); font-size: 0.8rem; font-weight: 700; cursor: pointer; padding: 6px; text-align: center;" onclick="openForgotPasswordModal()">❓ نسيت كلمة السر؟</button>
       </div>
     </div>
   </div>
 
-  <!-- نافذة تعديل المفتاح وكلمة السر -->
+  <!-- نافذة استعادة كلمة السر (سؤال الأمان + إعادة الضبط الآمن) -->
+  <div class="day-modal" id="forgotPasswordModal" onclick="closeModalOnOverlay(event, 'forgotPasswordModal')">
+    <div class="day-modal-content">
+      <div class="day-modal-header">
+        <h3>🛡️ استعادة كلمة السر</h3>
+        <button class="close-sidebar-btn" onclick="closeForgotPasswordModal()">✕</button>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <!-- المسار الأول: سؤال الأمان -->
+        <div id="secQuestionRecoveryBox" style="background: var(--bg-input); border: 1px solid var(--glass-border); border-radius: 14px; padding: 12px;">
+          <div style="font-size: 0.8rem; font-weight: 800; color: var(--accent-primary); margin-bottom: 6px;">1️⃣ الاستعادة عبر سؤال الأمان:</div>
+          <div id="recoveryQuestionText" style="font-size: 0.86rem; font-weight: 700; color: var(--text-main); margin-bottom: 8px;"></div>
+          <input type="text" class="sidebar-input" id="recoveryAnswerInput" placeholder="اكتب إجابة سؤال الأمان">
+          <input type="password" class="sidebar-input" id="recoveryNewPassInput" placeholder="كلمة السر الجديدة (4 رموز على الأقل)">
+          <input type="password" class="sidebar-input" id="recoveryConfirmPassInput" placeholder="تأكيد كلمة السر الجديدة">
+          <button class="btn-main" style="padding: 10px; font-size: 0.84rem;" onclick="recoverPasswordWithQuestion()">التحقق وتعيين كلمة السر 🔓</button>
+        </div>
+        <div id="noSecQuestionNotice" style="display: none; background: rgba(245, 158, 11, 0.1); border: 1px dashed var(--accent-carbs); border-radius: 12px; padding: 10px; font-size: 0.78rem; color: var(--text-main);">
+          ⚠️ لم تقم بإعداد سؤال أمان سابقاً. يمكنك استخدام خيار إعادة الضبط الآمن بالأسفل.
+        </div>
+
+        <hr style="border-color: var(--glass-border); margin: 2px 0;">
+
+        <!-- المسار الثاني: إعادة الضبط الآمن -->
+        <div style="background: rgba(239, 68, 68, 0.08); border: 1px dashed rgba(239, 68, 68, 0.45); border-radius: 14px; padding: 12px;">
+          <div style="font-size: 0.8rem; font-weight: 800; color: var(--accent-fats); margin-bottom: 4px;">2️⃣ إعادة الضبط الآمن (صمّام الأمان):</div>
+          <p style="font-size: 0.75rem; color: var(--text-sub); margin-bottom: 10px; line-height: 1.5;">
+            سيتم <b>مسح مفتاح Gemini API فقط</b> وإعادة كلمة السر إلى الافتراضية (1234)، مع الحفاظ الكامل على وجباتك والجدول السنوي بدون أي حذف.
+          </p>
+          <button class="sidebar-btn" style="color: var(--accent-fats); border-color: var(--accent-fats); margin-bottom: 0;" onclick="safeResetSecurityKeepData()">🔄 إعادة ضبط الأمان (مسح المفتاح فقط)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة تعديل المفتاح وكلمة السر وسؤال الأمان -->
   <div class="day-modal" id="keySettingsModal" onclick="closeModalOnOverlay(event, 'keySettingsModal')">
     <div class="day-modal-content">
       <div class="day-modal-header">
@@ -1053,12 +1107,133 @@
         <label style="font-size: 0.82rem; font-weight: bold; color: var(--text-sub);">تحديث مفتاح Gemini API:</label>
         <input type="password" class="sidebar-input" id="modalApiKeyInput" placeholder="أدخل مفتاح API الجديد هنا">
         <button class="btn-main" style="padding: 10px;" onclick="saveCustomApiKeyFromModal()">حفظ المفتاح ✅</button>
+
         <hr style="border-color: var(--glass-border); margin: 4px 0;">
-        <label style="font-size: 0.82rem; font-weight: bold; color: var(--text-sub);">تغيير كلمة السر:</label>
+
+        <label style="font-size: 0.82rem; font-weight: bold; color: var(--text-sub);">🔐 تغيير كلمة السر:</label>
         <input type="password" class="sidebar-input" id="oldPassInput" placeholder="كلمة السر الحالية">
-        <input type="password" class="sidebar-input" id="newPassInput" placeholder="كلمة السر الجديدة">
+        <input type="password" class="sidebar-input" id="newPassInput" placeholder="كلمة السر الجديدة (4 رموز على الأقل)">
+        <input type="password" class="sidebar-input" id="confirmNewPassInput" placeholder="تأكيد كلمة السر الجديدة">
         <button class="sidebar-btn" style="color: var(--accent-carbs); border-color: var(--accent-carbs);" onclick="changeKeyPassword()">تغيير كلمة السر 🔐</button>
+
+        <hr style="border-color: var(--glass-border); margin: 4px 0;">
+
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <label style="font-size: 0.82rem; font-weight: bold; color: var(--text-sub); margin-bottom: 0;">🛡️ سؤال الأمان (لاستعادة كلمة السر):</label>
+          <span id="secQuestionStatusBadge" style="font-size: 0.7rem; font-weight: 800; padding: 2px 8px; border-radius: 99px; background: var(--bg-input); color: var(--text-sub);">غير مفعّل</span>
+        </div>
+        <select class="sidebar-input" id="secQuestionSelect" onchange="toggleCustomSecQuestionInput()">
+          <option value="ما اسم أول مدرسة درست فيها؟">ما اسم أول مدرسة درست فيها؟</option>
+          <option value="ما اسم صديق طفولتك المفضل؟">ما اسم صديق طفولتك المفضل؟</option>
+          <option value="ما اسم أول سيارة امتلكتها؟">ما اسم أول سيارة امتلكتها؟</option>
+          <option value="ما هي مدينتك أو بلدتك المفضلة؟">ما هي مدينتك أو بلدتك المفضلة؟</option>
+          <option value="__custom__">✏️ كتابة سؤال مخصص...</option>
+        </select>
+        <input type="text" class="sidebar-input" id="customSecQuestionInput" placeholder="اكتب سؤالك الشخصي هنا" style="display: none;">
+        <input type="text" class="sidebar-input" id="secAnswerInput" placeholder="اكتب الإجابة السرية (تُحفظ مشفّرة)">
+        <button class="sidebar-btn" style="color: var(--accent-primary); border-color: var(--accent-primary); margin-bottom: 0;" onclick="saveSecurityQuestion()">حفظ سؤال الأمان 🛡️</button>
       </div>
+    </div>
+  </div>
+
+  <!-- نافذة الدخول السرية لغرفة تحكم الإشعارات (كلمة السر على سيرفر Cloudflare فقط) -->
+  <div class="day-modal" id="notifAdminAuthModal" onclick="closeModalOnOverlay(event, 'notifAdminAuthModal')">
+    <div class="day-modal-content">
+      <div class="day-modal-header">
+        <h3>📡 غرفة تحكم الإشعارات</h3>
+        <button class="close-sidebar-btn" onclick="closeNotifAdminAuthModal()">✕</button>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <p style="font-size: 0.76rem; color: var(--text-sub); line-height: 1.5;">
+          يتم التحقق من كلمة السر مباشرة عبر سيرفر Cloudflare (لا تُحفظ كلمة السر داخل التطبيق نهائياً).
+        </p>
+        <label style="font-size: 0.8rem; font-weight: bold; color: var(--text-sub);">رابط Cloudflare Worker:</label>
+        <input type="url" class="sidebar-input" id="adminWorkerUrlInput" placeholder="https://health-push-worker.xxxx.workers.dev" dir="ltr">
+        <label style="font-size: 0.8rem; font-weight: bold; color: var(--text-sub);">كلمة سر غرفة التحكم (ADMIN_SECRET):</label>
+        <input type="password" class="sidebar-input" id="adminSecretInput" placeholder="أدخل كلمة السر السيرفرية" onkeydown="if(event.key==='Enter') verifyAndOpenNotifControl()">
+        <button class="btn-main" id="adminLoginBtn" onclick="verifyAndOpenNotifControl()">دخول لغرفة التحكم 🔓</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- غرفة تحكم الإشعارات المجدولة والفورية -->
+  <div class="day-modal" id="notifControlModal" onclick="closeModalOnOverlay(event, 'notifControlModal')">
+    <div class="day-modal-content" style="max-width: 470px; max-height: 88vh;">
+      <div class="day-modal-header">
+        <h3>📡 غرفة تحكم الإشعارات</h3>
+        <button class="close-sidebar-btn" onclick="closeNotifControlModal()">✕</button>
+      </div>
+
+      <!-- شريط حالة السيرفر -->
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;">
+        <div class="cal-stat-box">
+          <div class="st-val st-green" id="adminSubCount">0</div>
+          <div class="st-lbl">الأجهزة المشتركة</div>
+        </div>
+        <div class="cal-stat-box">
+          <div class="st-val st-blue" id="adminServerTime" style="font-size: 0.76rem;">--:--</div>
+          <div class="st-lbl">توقيت السيرفر</div>
+        </div>
+      </div>
+
+      <!-- قوالب سريعة -->
+      <label style="display:block; font-size: 0.78rem; color: var(--text-sub); font-weight: 800; margin-bottom: 6px;">⚡ قوالب جاهزة بضغطة زر:</label>
+      <div class="notif-template-row">
+        <button type="button" class="notif-template-btn" onclick="applyNotifTemplate('breakfast')">🍳 فطور (09:30)</button>
+        <button type="button" class="notif-template-btn" onclick="applyNotifTemplate('lunch')">🍛 غداء (14:30)</button>
+        <button type="button" class="notif-template-btn" onclick="applyNotifTemplate('forgot')">🍽️ نسيت وجباتك (20:00)</button>
+        <button type="button" class="notif-template-btn" onclick="applyNotifTemplate('archive')">📊 ترحيل اليوم (22:00)</button>
+      </div>
+
+      <!-- نموذج إضافة / تعديل إشعار مجدول -->
+      <div style="background: var(--bg-input); border: 1px solid var(--glass-border); border-radius: 14px; padding: 12px; margin-bottom: 12px;">
+        <div style="font-size: 0.82rem; font-weight: 800; color: var(--accent-primary); margin-bottom: 8px;" id="schedFormTitle">➕ جدولة إشعار جديد</div>
+        <input type="hidden" id="editSchedId">
+        <input type="text" class="sidebar-input" id="schedTitleInput" placeholder="عنوان الإشعار (مثال: تذكير الوجبات 🍽️)">
+        <input type="text" class="sidebar-input" id="schedBodyInput" placeholder="محتوى الإشعار (مثال: نسيت تسجّل وجباتك اليوم!)">
+        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+          <label style="font-size: 0.76rem; color: var(--text-sub); font-weight: 700; white-space: nowrap;">⏰ الوقت:</label>
+          <input type="time" class="sidebar-input" id="schedTimeInput" value="20:00" style="margin-bottom: 0;" dir="ltr">
+        </div>
+        <label style="display:block; font-size: 0.74rem; color: var(--text-sub); font-weight: 700; margin-bottom: 4px;">📅 أيام التكرار (اتركها كلها غير محددة للتكرار يومياً):</label>
+        <div class="day-chip-row" id="schedDaysRow">
+          <button type="button" class="day-chip" data-day="0" onclick="toggleSchedDay(this)">ح</button>
+          <button type="button" class="day-chip" data-day="1" onclick="toggleSchedDay(this)">ن</button>
+          <button type="button" class="day-chip" data-day="2" onclick="toggleSchedDay(this)">ث</button>
+          <button type="button" class="day-chip" data-day="3" onclick="toggleSchedDay(this)">ر</button>
+          <button type="button" class="day-chip" data-day="4" onclick="toggleSchedDay(this)">خ</button>
+          <button type="button" class="day-chip" data-day="5" onclick="toggleSchedDay(this)">ج</button>
+          <button type="button" class="day-chip" data-day="6" onclick="toggleSchedDay(this)">س</button>
+        </div>
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 0.78rem; color: var(--text-main); font-weight: 700; margin-bottom: 10px; cursor: pointer;">
+          <input type="checkbox" id="schedSkipLogged" style="width: 18px; height: 18px; accent-color: var(--accent-primary); -webkit-appearance: checkbox;">
+          <span>🧠 شرط ذكي: تخطّي من سجّل وجبة اليوم</span>
+        </label>
+        <div style="display: flex; gap: 6px;">
+          <button class="btn-main" style="flex: 1; padding: 10px; font-size: 0.82rem;" onclick="saveNotifSchedule()">💾 حفظ الإشعار في السيرفر</button>
+          <button class="sidebar-btn" id="cancelEditSchedBtn" style="display: none; width: auto; padding: 10px 12px; margin-bottom: 0;" onclick="resetSchedForm()">إلغاء</button>
+        </div>
+      </div>
+
+      <!-- قائمة الإشعارات المجدولة -->
+      <div style="font-size: 0.82rem; font-weight: 800; color: var(--text-sub); margin-bottom: 6px;">📋 الإشعارات المجدولة حالياً:</div>
+      <div id="adminSchedulesList" style="max-height: 190px; overflow-y: auto; margin-bottom: 12px;"></div>
+
+      <!-- إرسال إشعار فوري -->
+      <div style="background: rgba(59, 130, 246, 0.08); border: 1px dashed var(--accent-protein); border-radius: 14px; padding: 12px; margin-bottom: 10px;">
+        <div style="font-size: 0.8rem; font-weight: 800; color: var(--accent-protein); margin-bottom: 6px;">📢 إرسال إشعار فوري الآن لكل المشتركين:</div>
+        <input type="text" class="sidebar-input" id="instantTitleInput" placeholder="العنوان (مثال: تذكير سريع 🥗)">
+        <input type="text" class="sidebar-input" id="instantBodyInput" placeholder="نص الإشعار الفوري">
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 0.76rem; color: var(--text-main); font-weight: 700; margin-bottom: 8px; cursor: pointer;">
+          <input type="checkbox" id="instantSkipLogged" style="width: 17px; height: 17px; accent-color: var(--accent-protein); -webkit-appearance: checkbox;">
+          <span>تخطّي من سجّل وجبة اليوم</span>
+        </label>
+        <button class="sidebar-btn" style="color: var(--accent-protein); border-color: var(--accent-protein); margin-bottom: 0;" onclick="sendInstantNotification()">🚀 إرسال الآن</button>
+      </div>
+
+      <!-- أداة توليد مفاتيح VAPID لأول إعداد -->
+      <button class="sidebar-btn" style="color: var(--accent-carbs); border-color: var(--accent-carbs); font-size: 0.76rem;" onclick="generateVapidKeysFromWorker()">🔑 توليد مفاتيح VAPID (للإعداد أول مرة فقط)</button>
+      <div id="vapidKeysOutput" style="display: none; background: var(--bg-input); border: 1px solid var(--glass-border); border-radius: 12px; padding: 10px; font-size: 0.72rem; word-break: break-all; direction: ltr;"></div>
     </div>
   </div>
 
@@ -1159,7 +1334,7 @@
   <!-- القائمة الجانبية -->
   <div class="sidebar-menu" id="sidebarMenu">
     <div class="sidebar-header">
-      <h2>⚙️ الإعدادات والسجل</h2>
+      <h2 id="sidebarTitleTrigger" onclick="handleSecretAdminTap()" style="cursor: default;">⚙️ الإعدادات والسجل</h2>
       <button class="close-sidebar-btn" onclick="closeSidebar()">✕</button>
     </div>
 
@@ -1173,6 +1348,7 @@
 
     <div class="sidebar-section">
       <button class="sidebar-btn" style="color: var(--accent-primary); border-color: var(--accent-primary);" onclick="openKeyAuthModal()">🔑 إعدادات المفتاح والأمان</button>
+      <button class="sidebar-btn" id="userPushToggleBtn" style="color: var(--accent-protein); border-color: var(--accent-protein);" onclick="toggleUserPushNotifications()">🔔 تفعيل الإشعارات والتذكيرات</button>
     </div>
 
     <hr style="border-color: var(--glass-border); margin: 12px 0;">
@@ -1430,6 +1606,8 @@
     // ==================== 1. ثوابت التطبيق وحالته ====================
     const CONFIG = {
       DEFAULT_GOAL: 2000,
+      // ضع رابط Cloudflare Worker الخاص بك هنا قبل الرفع على GitHub
+      PUSH_WORKER_URL: "https://steep-field-be68health-push.rafea-shboul2.workers.dev",
       DEFAULT_PASS: "1234",
       DEFAULT_WATER_GOAL: 8,
       TOAST_TIMEOUT: 4500,
@@ -1611,9 +1789,102 @@
       }
     }
 
-    // ==================== 4. حماية المفتاح والأمان ====================
-    function getStoredPassword() {
-      return storageGet('health_app_password') || CONFIG.DEFAULT_PASS;
+    // ==================== 4. حماية المفتاح والأمان (SHA-256 + سؤال الأمان + إعادة الضبط الآمن) ====================
+    // دالة SHA-256 نقية تعمل في جميع البيئات (GitHub HTTPS + TrebEdit المحلي)
+    function sha256Hex(str) {
+      const utf8 = new TextEncoder().encode(String(str));
+      const K = [
+        0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+        0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+        0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+        0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+        0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+        0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+        0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+        0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+      ];
+      let H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+      const bitLen = utf8.length * 8;
+      const paddedLen = Math.ceil((utf8.length + 9) / 64) * 64;
+      const padded = new Uint8Array(paddedLen);
+      padded.set(utf8);
+      padded[utf8.length] = 0x80;
+      const dv = new DataView(padded.buffer);
+      dv.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
+      dv.setUint32(paddedLen - 4, bitLen >>> 0, false);
+
+      const W = new Uint32Array(64);
+      const rotr = (n, x) => (x >>> n) | (x << (32 - n));
+      for (let off = 0; off < paddedLen; off += 64) {
+        for (let i = 0; i < 16; i++) W[i] = dv.getUint32(off + i * 4, false);
+        for (let i = 16; i < 64; i++) {
+          const s0 = rotr(7, W[i-15]) ^ rotr(18, W[i-15]) ^ (W[i-15] >>> 3);
+          const s1 = rotr(17, W[i-2]) ^ rotr(19, W[i-2]) ^ (W[i-2] >>> 10);
+          W[i] = (W[i-16] + s0 + W[i-7] + s1) >>> 0;
+        }
+        let [a, b, c, d, e, f, g, h] = H;
+        for (let i = 0; i < 64; i++) {
+          const S1 = rotr(6, e) ^ rotr(11, e) ^ rotr(25, e);
+          const ch = (e & f) ^ (~e & g);
+          const temp1 = (h + S1 + ch + K[i] + W[i]) >>> 0;
+          const S0 = rotr(2, a) ^ rotr(13, a) ^ rotr(22, a);
+          const maj = (a & b) ^ (a & c) ^ (b & c);
+          const temp2 = (S0 + maj) >>> 0;
+          h = g; g = f; f = e; e = (d + temp1) >>> 0;
+          d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+        }
+        H = H.map((v, i) => (v + [a, b, c, d, e, f, g, h][i]) >>> 0);
+      }
+      return H.map(v => v.toString(16).padStart(8, '0')).join('');
+    }
+
+    function normalizeSecurityAnswer(str) {
+      return toEnglishDigits(String(str || ''))
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .replace(/[أإآ]/g, 'ا')
+        .replace(/ة/g, 'ه')
+        .replace(/ى/g, 'ي');
+    }
+
+    function isPasswordCustomized() {
+      if (storageGet('health_pass_customized') === '1') return true;
+      if (storageGet('health_app_password_hash')) return true;
+      const legacy = storageGet('health_app_password');
+      return Boolean(legacy && legacy !== CONFIG.DEFAULT_PASS);
+    }
+
+    function checkEnteredPassword(enteredRaw) {
+      const entered = toEnglishDigits(String(enteredRaw || '').trim());
+      if (!entered) return false;
+
+      const storedHash = storageGet('health_app_password_hash');
+      if (storedHash) {
+        return sha256Hex(entered) === storedHash;
+      }
+
+      const legacyPlain = storageGet('health_app_password');
+      if (legacyPlain) {
+        if (entered === legacyPlain) {
+          // ترحيل تلقائي آمن من التخزين القديم إلى SHA-256
+          if (legacyPlain !== CONFIG.DEFAULT_PASS) {
+            storageSet('health_app_password_hash', sha256Hex(legacyPlain));
+            storageSet('health_pass_customized', '1');
+            storageRemove('health_app_password');
+          }
+          return true;
+        }
+        return false;
+      }
+
+      return entered === CONFIG.DEFAULT_PASS;
+    }
+
+    function setCustomPasswordHash(newPass) {
+      storageSet('health_app_password_hash', sha256Hex(newPass));
+      storageSet('health_pass_customized', '1');
+      storageRemove('health_app_password');
     }
 
     function getActiveApiKey() {
@@ -1621,7 +1892,12 @@
     }
 
     function openKeyAuthModal() {
-      document.getElementById('authPasswordInput').value = "";
+      const inp = document.getElementById('authPasswordInput');
+      inp.value = "";
+      // تختفي 1234 تماماً من التلميح المظلّل بمجرد تغيير كلمة السر
+      inp.placeholder = isPasswordCustomized()
+        ? "أدخل كلمة السر الخاصة بك"
+        : "كلمة السر (الافتراضية: 1234)";
       document.getElementById('keyAuthModal').classList.add('active');
       setModalScrollLock(true);
     }
@@ -1632,8 +1908,8 @@
     }
 
     function verifyKeyPassword() {
-      const entered = toEnglishDigits(document.getElementById('authPasswordInput').value.trim());
-      if (entered === getStoredPassword()) {
+      const entered = document.getElementById('authPasswordInput').value;
+      if (checkEnteredPassword(entered)) {
         closeKeyAuthModal();
         openKeySettingsModal();
       } else {
@@ -1643,8 +1919,47 @@
 
     function openKeySettingsModal() {
       document.getElementById('modalApiKeyInput').value = getActiveApiKey();
-      document.getElementById('oldPassInput').value = "";
+      const oldInp = document.getElementById('oldPassInput');
+      oldInp.value = "";
+      oldInp.placeholder = isPasswordCustomized()
+        ? "كلمة السر الحالية"
+        : "كلمة السر الحالية (1234)";
       document.getElementById('newPassInput').value = "";
+      document.getElementById('confirmNewPassInput').value = "";
+
+      // تحديث حالة سؤال الأمان
+      const savedQ = storageGet('health_sec_question') || "";
+      const hasAnswer = Boolean(storageGet('health_sec_answer_hash'));
+      const badge = document.getElementById('secQuestionStatusBadge');
+      if (badge) {
+        if (savedQ && hasAnswer) {
+          badge.textContent = "✅ مفعّل";
+          badge.style.color = "var(--accent-primary)";
+        } else {
+          badge.textContent = "⚠️ غير مفعّل";
+          badge.style.color = "var(--accent-carbs)";
+        }
+      }
+
+      const sel = document.getElementById('secQuestionSelect');
+      const customInp = document.getElementById('customSecQuestionInput');
+      document.getElementById('secAnswerInput').value = "";
+      if (savedQ) {
+        const optionExists = Array.from(sel.options).some(o => o.value === savedQ);
+        if (optionExists) {
+          sel.value = savedQ;
+          customInp.style.display = 'none';
+        } else {
+          sel.value = '__custom__';
+          customInp.value = savedQ;
+          customInp.style.display = 'block';
+        }
+      } else {
+        sel.selectedIndex = 0;
+        customInp.value = "";
+        customInp.style.display = 'none';
+      }
+
       document.getElementById('keySettingsModal').classList.add('active');
       setModalScrollLock(true);
     }
@@ -1652,6 +1967,39 @@
     function closeKeySettingsModal() {
       document.getElementById('keySettingsModal').classList.remove('active');
       setModalScrollLock(false);
+    }
+
+    function toggleCustomSecQuestionInput() {
+      const sel = document.getElementById('secQuestionSelect');
+      const customInp = document.getElementById('customSecQuestionInput');
+      customInp.style.display = sel.value === '__custom__' ? 'block' : 'none';
+    }
+
+    function saveSecurityQuestion() {
+      const sel = document.getElementById('secQuestionSelect');
+      const customInp = document.getElementById('customSecQuestionInput');
+      const question = sel.value === '__custom__' ? customInp.value.trim() : sel.value;
+      const answerRaw = document.getElementById('secAnswerInput').value.trim();
+
+      if (!question || question.length < 4) {
+        showToast("يرجى كتابة سؤال أمان واضح", true);
+        return;
+      }
+      if (!answerRaw || answerRaw.length < 2) {
+        showToast("يرجى إدخال إجابة لسؤال الأمان (حرفين على الأقل)", true);
+        return;
+      }
+
+      storageSet('health_sec_question', question);
+      storageSet('health_sec_answer_hash', sha256Hex(normalizeSecurityAnswer(answerRaw)));
+      document.getElementById('secAnswerInput').value = "";
+
+      const badge = document.getElementById('secQuestionStatusBadge');
+      if (badge) {
+        badge.textContent = "✅ مفعّل";
+        badge.style.color = "var(--accent-primary)";
+      }
+      showToast("🛡️ تم حفظ سؤال الأمان وتشفير إجابته بنجاح");
     }
 
     function saveCustomApiKeyFromModal() {
@@ -1670,7 +2018,9 @@
     function changeKeyPassword() {
       const oldPass = toEnglishDigits(document.getElementById('oldPassInput').value.trim());
       const newPass = toEnglishDigits(document.getElementById('newPassInput').value.trim());
-      if (oldPass !== getStoredPassword()) {
+      const confirmPass = toEnglishDigits(document.getElementById('confirmNewPassInput').value.trim());
+
+      if (!checkEnteredPassword(oldPass)) {
         showToast("❌ كلمة السر الحالية غير صحيحة!", true);
         return;
       }
@@ -1678,10 +2028,99 @@
         showToast("يرجى إدخال كلمة سر جديدة لا تقل عن 4 رموز", true);
         return;
       }
-      storageSet('health_app_password', newPass);
-      showToast("✅ تم تغيير كلمة السر بنجاح");
+      if (newPass === CONFIG.DEFAULT_PASS) {
+        showToast("يرجى اختيار كلمة سر مختلفة عن الافتراضية 1234", true);
+        return;
+      }
+      if (newPass !== confirmPass) {
+        showToast("❌ تأكيد كلمة السر الجديدة غير متطابق", true);
+        return;
+      }
+
+      setCustomPasswordHash(newPass);
       document.getElementById('oldPassInput').value = "";
+      document.getElementById('oldPassInput').placeholder = "كلمة السر الحالية";
       document.getElementById('newPassInput').value = "";
+      document.getElementById('confirmNewPassInput').value = "";
+      showToast("✅ تم تغيير كلمة السر وإلغاء الافتراضية نهائياً");
+    }
+
+    function openForgotPasswordModal() {
+      closeKeyAuthModal();
+      const savedQ = storageGet('health_sec_question');
+      const hasAns = Boolean(storageGet('health_sec_answer_hash'));
+      const qBox = document.getElementById('secQuestionRecoveryBox');
+      const noNotice = document.getElementById('noSecQuestionNotice');
+
+      document.getElementById('recoveryAnswerInput').value = "";
+      document.getElementById('recoveryNewPassInput').value = "";
+      document.getElementById('recoveryConfirmPassInput').value = "";
+
+      if (savedQ && hasAns) {
+        document.getElementById('recoveryQuestionText').textContent = `السؤال: ${savedQ}`;
+        qBox.style.display = 'block';
+        noNotice.style.display = 'none';
+      } else {
+        qBox.style.display = 'none';
+        noNotice.style.display = 'block';
+      }
+
+      document.getElementById('forgotPasswordModal').classList.add('active');
+      setModalScrollLock(true);
+    }
+
+    function closeForgotPasswordModal() {
+      document.getElementById('forgotPasswordModal').classList.remove('active');
+      setModalScrollLock(false);
+    }
+
+    function recoverPasswordWithQuestion() {
+      const answerRaw = document.getElementById('recoveryAnswerInput').value;
+      const newPass = toEnglishDigits(document.getElementById('recoveryNewPassInput').value.trim());
+      const confirmPass = toEnglishDigits(document.getElementById('recoveryConfirmPassInput').value.trim());
+      const storedAnsHash = storageGet('health_sec_answer_hash');
+
+      if (!storedAnsHash || sha256Hex(normalizeSecurityAnswer(answerRaw)) !== storedAnsHash) {
+        showToast("❌ إجابة سؤال الأمان غير صحيحة!", true);
+        return;
+      }
+      if (!newPass || newPass.length < 4) {
+        showToast("يرجى إدخال كلمة سر جديدة لا تقل عن 4 رموز", true);
+        return;
+      }
+      if (newPass === CONFIG.DEFAULT_PASS) {
+        showToast("يرجى اختيار كلمة سر مختلفة عن الافتراضية 1234", true);
+        return;
+      }
+      if (newPass !== confirmPass) {
+        showToast("❌ تأكيد كلمة السر الجديدة غير متطابق", true);
+        return;
+      }
+
+      setCustomPasswordHash(newPass);
+      closeForgotPasswordModal();
+      showToast("✅ تم التحقق وتعيين كلمة السر الجديدة بنجاح (مفتاحك وبياناتك محفوظة)");
+    }
+
+    async function safeResetSecurityKeepData() {
+      const ok = await askConfirm(
+        "إعادة ضبط الأمان",
+        "سيتم مسح مفتاح Gemini API فقط وإعادة كلمة السر إلى الافتراضية (1234). وجباتك والجدول السنوي لن تتأثر نهائياً. هل تريد المتابعة؟",
+        "نعم، أعد الضبط 🔄",
+        true
+      );
+      if (!ok) return;
+
+      storageRemove('health_custom_api_key');
+      storageRemove('health_app_password');
+      storageRemove('health_app_password_hash');
+      storageRemove('health_pass_customized');
+      storageRemove('health_sec_question');
+      storageRemove('health_sec_answer_hash');
+
+      closeForgotPasswordModal();
+      showToast("✅ تمت إعادة الضبط إلى 1234 ومسح المفتاح فقط — وجباتك بأمان");
+      openKeyAuthModal();
     }
 
     // ==================== 5. الإيماءات اللمسية ====================
@@ -2904,6 +3343,7 @@
       currentAnalyzedMeal = null;
       renderDailySummaryAndHistory();
       renderMonthlyGrid();
+      pingMealLoggedToday();
       showToast("✅ تمت إضافة الوجبة لسجل اليوم");
     }
 
@@ -2985,6 +3425,7 @@
         storageSet(key, JSON.stringify(meals));
         renderDailySummaryAndHistory();
         renderMonthlyGrid();
+        pingMealLoggedToday();
         showToast("✅ تمت إضافة الوجبة يدوياً");
       }
 
@@ -3277,6 +3718,416 @@
       showToast("🗑️ تم مسح سجل وجبات اليوم");
     }
 
+    // ==================== 15. نظام الإشعارات الحقيقية (Cloudflare Web Push + غرفة التحكم المخفية) ====================
+    let secretTapCount = 0;
+    let secretTapTimer = null;
+    let activeAdminSecret = ""; // محفوظة بالذاكرة المؤقتة فقط أثناء فتح غرفة التحكم ولا تُخزّن أبداً
+    let adminSchedulesCache = [];
+
+    function getPushWorkerUrl() {
+      const saved = (storageGet('health_push_worker_url') || '').trim();
+      const base = saved || (CONFIG.PUSH_WORKER_URL || '').trim();
+      return base.replace(/\/+$/, '');
+    }
+
+    function getOrCreateDeviceId() {
+      let id = storageGet('health_push_device_id');
+      if (!id) {
+        id = 'dev_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+        storageSet('health_push_device_id', id);
+      }
+      return id;
+    }
+
+    function urlBase64ToUint8Array(base64String) {
+      const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+      const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+      const rawData = atob(base64);
+      const output = new Uint8Array(rawData.length);
+      for (let i = 0; i < rawData.length; ++i) output[i] = rawData.charCodeAt(i);
+      return output;
+    }
+
+    async function updateUserPushUI() {
+      const btn = document.getElementById('userPushToggleBtn');
+      if (!btn) return;
+      const isSubscribed = storageGet('health_push_enabled') === '1';
+      if (isSubscribed) {
+        btn.textContent = "🔔 الإشعارات مفعّلة (اضغط للإيقاف)";
+        btn.style.color = "var(--accent-primary)";
+        btn.style.borderColor = "var(--accent-primary)";
+      } else {
+        btn.textContent = "🔔 تفعيل الإشعارات والتذكيرات";
+        btn.style.color = "var(--accent-protein)";
+        btn.style.borderColor = "var(--accent-protein)";
+      }
+    }
+
+    async function toggleUserPushNotifications() {
+      const workerUrl = getPushWorkerUrl();
+      if (!workerUrl) {
+        showToast("⚠️ لم يتم ربط خادم الإشعارات بعد (Cloudflare Worker)", true);
+        return;
+      }
+      if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+        showToast("المتصفح الحالي لا يدعم إشعارات الخلفية؛ افتح التطبيق من Chrome على رابط GitHub", true);
+        return;
+      }
+
+      const isCurrentlyOn = storageGet('health_push_enabled') === '1';
+      const deviceId = getOrCreateDeviceId();
+
+      if (isCurrentlyOn) {
+        try {
+          const reg = await navigator.serviceWorker.ready;
+          const sub = await reg.pushManager.getSubscription();
+          if (sub) await sub.unsubscribe();
+          await fetch(`${workerUrl}/api/unsubscribe`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ deviceId })
+          }).catch(() => {});
+          storageRemove('health_push_enabled');
+          updateUserPushUI();
+          showToast("🔕 تم إيقاف الإشعارات على هذا الجهاز");
+        } catch (e) {
+          showToast("تعذر إيقاف الإشعارات", true);
+        }
+        return;
+      }
+
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm !== 'granted') {
+          showToast("تم رفض إذن الإشعارات من المتصفح", true);
+          return;
+        }
+        const keyRes = await fetch(`${workerUrl}/api/public-key`);
+        const keyData = await keyRes.json();
+        if (!keyRes.ok || !keyData.publicKey) {
+          showToast(keyData.error || "تعذر جلب مفتاح الإشعارات من السيرفر", true);
+          return;
+        }
+        const reg = await navigator.serviceWorker.ready;
+        let sub = await reg.pushManager.getSubscription();
+        if (!sub) {
+          sub = await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(keyData.publicKey)
+          });
+        }
+        const subRes = await fetch(`${workerUrl}/api/subscribe`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ deviceId, subscription: sub.toJSON() })
+        });
+        if (!subRes.ok) throw new Error("فشل تسجيل الجهاز");
+        storageSet('health_push_enabled', '1');
+        updateUserPushUI();
+        showToast("🔔 تم تفعيل الإشعارات بنجاح! ستصلك التذكيرات حتى والتطبيق مغلق");
+      } catch (e) {
+        showToast(`تعذر تفعيل الإشعارات: ${e.message}`, true);
+      }
+    }
+
+    function pingMealLoggedToday() {
+      if (storageGet('health_push_enabled') !== '1') return;
+      const workerUrl = getPushWorkerUrl();
+      if (!workerUrl) return;
+      fetch(`${workerUrl}/api/meal-ping`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ deviceId: getOrCreateDeviceId(), dateStr: getLocalDateStr() })
+      }).catch(() => {});
+    }
+
+    // الزناد السري: 5 نقرات متتالية على "⚙️ الإعدادات والسجل"
+    function handleSecretAdminTap() {
+      secretTapCount++;
+      if (secretTapTimer) clearTimeout(secretTapTimer);
+      secretTapTimer = setTimeout(() => { secretTapCount = 0; }, 2800);
+      if (secretTapCount >= 5) {
+        secretTapCount = 0;
+        clearTimeout(secretTapTimer);
+        openNotifAdminAuthModal();
+      }
+    }
+
+    function openNotifAdminAuthModal() {
+      document.getElementById('adminWorkerUrlInput').value = getPushWorkerUrl();
+      document.getElementById('adminSecretInput').value = "";
+      document.getElementById('notifAdminAuthModal').classList.add('active');
+      setModalScrollLock(true);
+    }
+
+    function closeNotifAdminAuthModal() {
+      document.getElementById('notifAdminAuthModal').classList.remove('active');
+      setModalScrollLock(false);
+    }
+
+    async function verifyAndOpenNotifControl() {
+      const workerUrl = document.getElementById('adminWorkerUrlInput').value.trim().replace(/\/+$/, '');
+      const secret = document.getElementById('adminSecretInput').value.trim();
+      if (!workerUrl || !workerUrl.startsWith('https://')) {
+        showToast("يرجى إدخال رابط Cloudflare Worker يبدأ بـ https://", true);
+        return;
+      }
+      if (!secret) {
+        showToast("يرجى إدخال كلمة سر غرفة التحكم", true);
+        return;
+      }
+
+      const btn = document.getElementById('adminLoginBtn');
+      btn.disabled = true;
+      btn.textContent = "جاري التحقق من السيرفر...";
+
+      try {
+        const res = await fetch(`${workerUrl}/api/admin/state`, {
+          method: 'GET',
+          headers: { 'X-Admin-Secret': secret }
+        });
+        const data = await res.json();
+        if (res.status === 401) {
+          showToast("❌ كلمة سر غرفة التحكم غير صحيحة!", true);
+          return;
+        }
+        if (!res.ok) {
+          showToast(data.error || "تعذر الاتصال بالسيرفر", true);
+          return;
+        }
+
+        storageSet('health_push_worker_url', workerUrl);
+        activeAdminSecret = secret;
+        adminSchedulesCache = Array.isArray(data.schedules) ? data.schedules : [];
+        document.getElementById('adminSubCount').textContent = toEnglishDigits(data.subscriberCount || 0);
+        document.getElementById('adminServerTime').textContent = toEnglishDigits(data.serverTime || '--:--');
+        document.getElementById('vapidKeysOutput').style.display = 'none';
+        resetSchedForm();
+        renderAdminSchedules();
+
+        closeNotifAdminAuthModal();
+        document.getElementById('notifControlModal').classList.add('active');
+        setModalScrollLock(true);
+      } catch (e) {
+        showToast(`تعذر الاتصال بـ Cloudflare: ${e.message}`, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "دخول لغرفة التحكم 🔓";
+      }
+    }
+
+    function closeNotifControlModal() {
+      activeAdminSecret = ""; // مسح كلمة السر من الذاكرة فور الإغلاق
+      document.getElementById('notifControlModal').classList.remove('active');
+      setModalScrollLock(false);
+    }
+
+    function toggleSchedDay(btn) {
+      btn.classList.toggle('selected');
+    }
+
+    function getSelectedSchedDays() {
+      return Array.from(document.querySelectorAll('#schedDaysRow .day-chip.selected'))
+        .map(b => Number(b.getAttribute('data-day')));
+    }
+
+    function setSelectedSchedDays(daysArr) {
+      const set = new Set(Array.isArray(daysArr) ? daysArr : []);
+      document.querySelectorAll('#schedDaysRow .day-chip').forEach(b => {
+        b.classList.toggle('selected', set.has(Number(b.getAttribute('data-day'))));
+      });
+    }
+
+    function applyNotifTemplate(key) {
+      const templates = {
+        breakfast: { title: "صباح الخير 🍳", body: "لا تنسَ تسجيل وجبة الفطور لمتابعة سعراتك بدقة.", time: "09:30", skip: false },
+        lunch: { title: "وقت الغداء 🍛", body: "صحتين! سجّل وجبة الغداء الآن أو صوّرها بالكاميرا.", time: "14:30", skip: false },
+        forgot: { title: "نسيت تسجّل وجباتك اليوم! 🍽️", body: "لم تسجّل أي وجبة اليوم بعد — خذ دقيقة وسجّل وجباتك الآن.", time: "20:00", skip: true },
+        archive: { title: "إغلاق اليوم 📊", body: "لا تنسَ إغلاق وترحيل يومك للسجل السنوي قبل النوم.", time: "22:00", skip: false }
+      };
+      const t = templates[key];
+      if (!t) return;
+      document.getElementById('schedTitleInput').value = t.title;
+      document.getElementById('schedBodyInput').value = t.body;
+      document.getElementById('schedTimeInput').value = t.time;
+      document.getElementById('schedSkipLogged').checked = t.skip;
+      setSelectedSchedDays([]);
+    }
+
+    function resetSchedForm() {
+      document.getElementById('editSchedId').value = "";
+      document.getElementById('schedFormTitle').textContent = "➕ جدولة إشعار جديد";
+      document.getElementById('schedTitleInput').value = "";
+      document.getElementById('schedBodyInput').value = "";
+      document.getElementById('schedTimeInput').value = "20:00";
+      document.getElementById('schedSkipLogged').checked = false;
+      setSelectedSchedDays([]);
+      document.getElementById('cancelEditSchedBtn').style.display = 'none';
+    }
+
+    async function syncSchedulesToWorker() {
+      const workerUrl = getPushWorkerUrl();
+      const res = await fetch(`${workerUrl}/api/admin/schedules`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Secret': activeAdminSecret },
+        body: JSON.stringify({ schedules: adminSchedulesCache })
+      });
+      if (!res.ok) throw new Error("فشل حفظ الجدول على السيرفر");
+    }
+
+    async function saveNotifSchedule() {
+      const title = document.getElementById('schedTitleInput').value.trim();
+      const body = document.getElementById('schedBodyInput').value.trim();
+      const time = document.getElementById('schedTimeInput').value;
+      const days = getSelectedSchedDays();
+      const skipIfLoggedToday = document.getElementById('schedSkipLogged').checked;
+      const editId = document.getElementById('editSchedId').value;
+
+      if (!title || !body || !time) {
+        showToast("يرجى تعبئة العنوان والمحتوى والوقت", true);
+        return;
+      }
+
+      if (editId) {
+        const idx = adminSchedulesCache.findIndex(s => String(s.id) === String(editId));
+        if (idx !== -1) {
+          adminSchedulesCache[idx] = { ...adminSchedulesCache[idx], title, body, time, days, skipIfLoggedToday };
+        }
+      } else {
+        adminSchedulesCache.push({
+          id: 'sch_' + Date.now(),
+          title,
+          body,
+          time,
+          days,
+          skipIfLoggedToday,
+          enabled: true,
+          lastSentDate: ''
+        });
+      }
+
+      try {
+        await syncSchedulesToWorker();
+        renderAdminSchedules();
+        resetSchedForm();
+        showToast("✅ تم حفظ الجدول في Cloudflare بنجاح");
+      } catch (e) {
+        showToast(e.message, true);
+      }
+    }
+
+    function editNotifSchedule(id) {
+      const item = adminSchedulesCache.find(s => String(s.id) === String(id));
+      if (!item) return;
+      document.getElementById('editSchedId').value = item.id;
+      document.getElementById('schedFormTitle').textContent = "✏️ تعديل الإشعار المجدول";
+      document.getElementById('schedTitleInput').value = item.title;
+      document.getElementById('schedBodyInput').value = item.body;
+      document.getElementById('schedTimeInput').value = item.time;
+      document.getElementById('schedSkipLogged').checked = Boolean(item.skipIfLoggedToday);
+      setSelectedSchedDays(item.days || []);
+      document.getElementById('cancelEditSchedBtn').style.display = 'inline-flex';
+    }
+
+    async function toggleNotifScheduleEnabled(id) {
+      const item = adminSchedulesCache.find(s => String(s.id) === String(id));
+      if (!item) return;
+      item.enabled = !item.enabled;
+      try {
+        await syncSchedulesToWorker();
+        renderAdminSchedules();
+      } catch (e) {
+        item.enabled = !item.enabled;
+        showToast(e.message, true);
+      }
+    }
+
+    async function deleteNotifSchedule(id) {
+      const ok = await askConfirm("حذف إشعار مجدول", "هل أنت متأكد من حذف هذا الإشعار من الجدول؟", "حذف 🗑️", true);
+      if (!ok) return;
+      adminSchedulesCache = adminSchedulesCache.filter(s => String(s.id) !== String(id));
+      try {
+        await syncSchedulesToWorker();
+        renderAdminSchedules();
+        showToast("🗑️ تم حذف الإشعار");
+      } catch (e) {
+        showToast(e.message, true);
+      }
+    }
+
+    function renderAdminSchedules() {
+      const list = document.getElementById('adminSchedulesList');
+      if (!list) return;
+      if (adminSchedulesCache.length === 0) {
+        list.innerHTML = `<p style="text-align:center; color: var(--text-sub); font-size: 0.78rem; padding: 12px 0;">لا توجد إشعارات مجدولة بعد.</p>`;
+        return;
+      }
+      const dayNames = ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
+      list.innerHTML = adminSchedulesCache.map(item => {
+        const daysTxt = (item.days && item.days.length > 0)
+          ? item.days.map(d => dayNames[d]).join('، ')
+          : 'يومياً';
+        const smartBadge = item.skipIfLoggedToday ? ' | 🧠 ذكي' : '';
+        return `
+          <div class="notif-sched-card ${item.enabled ? '' : 'paused'}">
+            <div style="min-width: 0; flex: 1;">
+              <div style="font-size: 0.84rem; font-weight: 800; color: var(--text-main);">${escapeHTML(item.title)}</div>
+              <div style="font-size: 0.72rem; color: var(--text-sub); margin-top: 2px;">${escapeHTML(item.body)}</div>
+              <div style="font-size: 0.68rem; color: var(--accent-primary); font-weight: 700; margin-top: 3px;">⏰ ${toEnglishDigits(escapeHTML(item.time))} | ${escapeHTML(daysTxt)}${smartBadge}</div>
+            </div>
+            <div style="display: flex; gap: 3px; flex-shrink: 0;">
+              <button class="btn-mini-action" onclick="toggleNotifScheduleEnabled('${escapeHTML(item.id)}')" title="${item.enabled ? 'إيقاف' : 'تشغيل'}">${item.enabled ? '🟢' : '⚪'}</button>
+              <button class="btn-mini-action" onclick="editNotifSchedule('${escapeHTML(item.id)}')" title="تعديل">✏️</button>
+              <button class="btn-mini-action" onclick="deleteNotifSchedule('${escapeHTML(item.id)}')" title="حذف">🗑️</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function sendInstantNotification() {
+      const title = document.getElementById('instantTitleInput').value.trim();
+      const body = document.getElementById('instantBodyInput').value.trim();
+      const skipIfLoggedToday = document.getElementById('instantSkipLogged').checked;
+      if (!title || !body) {
+        showToast("يرجى كتابة العنوان والنص للإشعار الفوري", true);
+        return;
+      }
+      try {
+        const res = await fetch(`${getPushWorkerUrl()}/api/admin/send-now`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Admin-Secret': activeAdminSecret },
+          body: JSON.stringify({ title, body, skipIfLoggedToday })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "فشل الإرسال");
+        showToast(`🚀 تم الإرسال لـ ${toEnglishDigits(data.sent || 0)} جهاز (تم تخطّي ${toEnglishDigits(data.skipped || 0)})`);
+      } catch (e) {
+        showToast(e.message, true);
+      }
+    }
+
+    async function generateVapidKeysFromWorker() {
+      try {
+        const res = await fetch(`${getPushWorkerUrl()}/api/admin/generate-vapid`, {
+          method: 'POST',
+          headers: { 'X-Admin-Secret': activeAdminSecret }
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "تعذر توليد المفاتيح");
+        const box = document.getElementById('vapidKeysOutput');
+        box.style.display = 'block';
+        box.innerHTML = `
+          <div style="color: var(--accent-primary); font-weight: bold; margin-bottom: 4px; direction: rtl;">انسخ هذه القيم وضعها في Cloudflare Secrets:</div>
+          <div><b>VAPID_PUBLIC_KEY:</b><br>${escapeHTML(data.VAPID_PUBLIC_KEY)}</div>
+          <div style="margin-top: 6px;"><b>VAPID_PRIVATE_JWK:</b><br>${escapeHTML(data.VAPID_PRIVATE_JWK)}</div>
+        `;
+        showToast("🔑 تم توليد مفاتيح VAPID بنجاح");
+      } catch (e) {
+        showToast(e.message, true);
+      }
+    }
+
     window.onload = function() {
       if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
         navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -3290,6 +4141,7 @@
       renderTrashList();
       initGridSwipe();
       initToastSwipe();
+      updateUserPushUI();
     };
   </script>
 </body>
