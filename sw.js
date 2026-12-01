@@ -1,41 +1,105 @@
-const CACHE_NAME = 'health-app-v7';
-const assetsToCache = [
+// ==================== Service Worker - المساعد الصحي الذكي ====================
+// ارفع رقم الإصدار (v2 -> v3 -> ...) كلما عدّلت ملفات التطبيق على GitHub لتحديث الكاش تلقائياً
+const CACHE_NAME = 'health-app-v1';
+const ASSETS_TO_CACHE = [
+  './',
   './index.html',
   './manifest.json',
   './icon.png'
 ];
 
-// تثبيت الإصدار الجديد وحذف الانتظار
 self.addEventListener('install', (event) => {
-  self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(assetsToCache);
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(ASSETS_TO_CACHE))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys
+          .filter((key) => key !== CACHE_NAME)
+          .map((oldKey) => caches.delete(oldKey))
+      )
+    ).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  // لا نخزّن طلبات API الخارجية في الكاش
+  if (url.origin !== self.location.origin) return;
+
+  event.respondWith(
+    caches.match(event.request).then((cached) => {
+      const networkFetch = fetch(event.request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return response;
+        })
+        .catch(() => cached);
+      return cached || networkFetch;
     })
   );
 });
 
-// تفعيل الإصدار الجديد وحذف الكاش القديم (v1) فوراً
-self.addEventListener('activate', (event) => {
+// ==================== استقبال إشعارات Web Push الحقيقية ====================
+self.addEventListener('push', (event) => {
+  let payload = {
+    title: 'المساعد الصحي الذكي 🥗',
+    body: 'تذكير بمتابعة وجباتك اليوم!',
+    url: './',
+    tag: 'health-reminder'
+  };
+
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      payload = { ...payload, ...parsed };
+    } catch (e) {
+      payload.body = event.data.text() || payload.body;
+    }
+  }
+
+  const options = {
+    body: payload.body,
+    icon: './icon.png',
+    badge: './icon.png',
+    dir: 'rtl',
+    lang: 'ar',
+    tag: payload.tag || 'health-reminder',
+    renotify: true,
+    vibrate: [180, 80, 180],
+    data: { url: payload.url || './' }
+  };
+
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames.map((cache) => {
-          if (cache !== CACHE_NAME) {
-            console.log('Deleting old cache:', cache);
-            return caches.delete(cache);
-          }
-        })
-      );
-    }).then(() => self.clients.claim())
+    self.registration.showNotification(payload.title, options)
   );
 });
 
-// جلب الملفات
-self.addEventListener('fetch', (event) => {
-  event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      return cachedResponse || fetch(event.request);
+// فتح التطبيق عند النقر على الإشعار
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || './';
+
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      for (const client of windowClients) {
+        if ('focus' in client) {
+          return client.focus();
+        }
+      }
+      if (clients.openWindow) {
+        return clients.openWindow(targetUrl);
+      }
     })
   );
 });
