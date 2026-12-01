@@ -1,4 +1,4 @@
-const CACHE_NAME = 'health-app-v9';
+const CACHE_NAME = 'health-app-v10';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
