@@ -1,6 +1,6 @@
 // ==================== Service Worker - المساعد الصحي الذكي ====================
 // ارفع رقم الإصدار (v2 -> v3 -> ...) كلما عدّلت ملفات التطبيق على GitHub لتحديث الكاش تلقائياً
-const CACHE_NAME = 'health-app-v10';
+const CACHE_NAME = 'health-app-v1.1';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
