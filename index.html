@@ -3909,6 +3909,42 @@
       }
     }
 
+    // مزامنة صامتة تلقائية للاشتراك عند فتح التطبيق لضمان عدم اختفاء الجهاز من السيرفر بعد التحديثات
+    async function syncPushSubscriptionOnLoad() {
+      if (storageGet('health_push_enabled') !== '1') return;
+      const workerUrl = getPushWorkerUrl();
+      if (!workerUrl) return;
+      if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+
+      if (Notification.permission === 'denied') {
+        storageRemove('health_push_enabled');
+        updateUserPushUI();
+        return;
+      }
+      if (Notification.permission !== 'granted') return;
+
+      try {
+        const reg = await navigator.serviceWorker.ready;
+        let sub = await reg.pushManager.getSubscription();
+        if (!sub) {
+          const keyRes = await fetch(`${workerUrl}/api/public-key`);
+          const keyData = await keyRes.json();
+          if (!keyRes.ok || !keyData.publicKey) return;
+          sub = await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(keyData.publicKey)
+          });
+        }
+        await fetch(`${workerUrl}/api/subscribe`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ deviceId: getOrCreateDeviceId(), subscription: sub.toJSON() })
+        });
+      } catch (e) {
+        // صامت عند عدم وجود إنترنت
+      }
+    }
+
     function pingMealLoggedToday() {
       if (storageGet('health_push_enabled') !== '1') return;
       const workerUrl = getPushWorkerUrl();
@@ -4221,6 +4257,7 @@
       initGridSwipe();
       initToastSwipe();
       updateUserPushUI();
+      syncPushSubscriptionOnLoad();
     };
   </script>
 </body>
