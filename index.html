@@ -4106,7 +4106,12 @@
       if (editId) {
         const idx = adminSchedulesCache.findIndex(s => String(s.id) === String(editId));
         if (idx !== -1) {
-          adminSchedulesCache[idx] = { ...adminSchedulesCache[idx], title, body, time, days, skipIfLoggedToday };
+          const timeChanged = adminSchedulesCache[idx].time !== time;
+          adminSchedulesCache[idx] = {
+            ...adminSchedulesCache[idx],
+            title, body, time, days, skipIfLoggedToday,
+            lastSentDate: timeChanged ? '' : adminSchedulesCache[idx].lastSentDate
+          };
         }
       } else {
         adminSchedulesCache.push({

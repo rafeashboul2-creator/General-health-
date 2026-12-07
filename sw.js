@@ -1,6 +1,6 @@
 // ==================== Service Worker - المساعد الصحي الذكي ====================
 // ارفع رقم الإصدار (v2 -> v3 -> ...) كلما عدّلت ملفات التطبيق على GitHub لتحديث الكاش تلقائياً
-const CACHE_NAME = 'health-app-v1.1';
+const CACHE_NAME = 'health-app-v11';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -88,12 +88,14 @@ self.addEventListener('push', (event) => {
 // فتح التطبيق عند النقر على الإشعار
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.url) || './';
+  const scopeUrl = self.registration.scope;
+  const rawUrl = event.notification.data && event.notification.data.url;
+  const targetUrl = (rawUrl && rawUrl !== './') ? new URL(rawUrl, scopeUrl).href : scopeUrl;
 
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
       for (const client of windowClients) {
-        if ('focus' in client) {
+        if (client.url.startsWith(scopeUrl) && 'focus' in client) {
           return client.focus();
         }
       }
