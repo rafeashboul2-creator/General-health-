@@ -4248,6 +4248,64 @@
       }
     }
 
+    // ==================== 16. دعم زر الرجوع في أندرويد (إغلاق النوافذ والقائمة تدريجياً) ====================
+    let lastBackPressTime = 0;
+
+    function armAndroidBackGuard() {
+      try {
+        if (!history.state || !history.state.healthAppGuard) {
+          history.pushState({ healthAppGuard: true }, '');
+        }
+      } catch (e) {}
+    }
+
+    function closeTopmostOverlayIfAny() {
+      const isOpen = (id) => {
+        const el = document.getElementById(id);
+        return Boolean(el && el.classList.contains('active'));
+      };
+
+      if (isOpen('confirmModal')) { resolveConfirmModal(false); return true; }
+      if (isOpen('notifControlModal')) { closeNotifControlModal(); return true; }
+      if (isOpen('notifAdminAuthModal')) { closeNotifAdminAuthModal(); return true; }
+      if (isOpen('forgotPasswordModal')) { closeForgotPasswordModal(); return true; }
+      if (isOpen('keySettingsModal')) { closeKeySettingsModal(); return true; }
+      if (isOpen('keyAuthModal')) { closeKeyAuthModal(); return true; }
+      if (isOpen('editMealModal')) { closeEditMealModal(); return true; }
+      if (isOpen('manualMealModal')) { closeManualMealModal(); return true; }
+      if (isOpen('dayModal')) { closeDayDetailModal(); return true; }
+      if (isOpen('cameraModal')) { closeLiveCamera(); return true; }
+
+      const sidebar = document.getElementById('sidebarMenu');
+      if (sidebar && sidebar.classList.contains('open')) {
+        closeSidebar();
+        return true;
+      }
+
+      const resultCard = document.getElementById('resultCard');
+      if (resultCard && resultCard.style.display === 'block') {
+        resultCard.style.display = 'none';
+        return true;
+      }
+
+      return false;
+    }
+
+    window.addEventListener('popstate', function() {
+      if (closeTopmostOverlayIfAny()) {
+        armAndroidBackGuard();
+        return;
+      }
+
+      const now = Date.now();
+      if (now - lastBackPressTime < 2200) {
+        return; // السماح بالخروج عند الضغط مرتين خلال ثانيتين
+      }
+      lastBackPressTime = now;
+      showToast("اضغط رجوع مرة أخرى للخروج من التطبيق");
+      armAndroidBackGuard();
+    });
+
     window.onload = function() {
       if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
         navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -4263,6 +4321,7 @@
       initToastSwipe();
       updateUserPushUI();
       syncPushSubscriptionOnLoad();
+      armAndroidBackGuard();
     };
   </script>
 </body>
