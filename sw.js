@@ -1,11 +1,15 @@
-// ==================== Service Worker - المساعد الصحي الذكي ====================
-// ارفع رقم الإصدار (v2 -> v3 -> ...) كلما عدّلت ملفات التطبيق على GitHub لتحديث الكاش تلقائياً
-const CACHE_NAME = 'health-app-v12';
+// ==================== Service Worker v13 - المساعد الصحي الذكي ====================
+// ارفع رقم الإصدار (v12 -> v13 -> ...) كلما عدّلت ملفات التطبيق على GitHub لتحديث الكاش تلقائياً
+const CACHE_NAME = 'health-app-v13';
+const PUSH_META_CACHE = 'health-push-meta';
+const PUSH_META_KEY = '/__push_meta__';
+const DEFAULT_WORKER_URL = 'https://steep-field-be68health-push.rafea-shboul2.workers.dev';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
-  './icon.png'
+  './icon.png',
+  './badge.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -21,7 +25,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME)
+          .filter((key) => key !== CACHE_NAME && key !== PUSH_META_CACHE)
           .map((oldKey) => caches.delete(oldKey))
       )
     ).then(() => self.clients.claim())
@@ -53,7 +57,7 @@ self.addEventListener('fetch', (event) => {
 // ==================== استقبال إشعارات Web Push الحقيقية ====================
 self.addEventListener('push', (event) => {
   let payload = {
-    title: 'المساعد الصحي الذكي 🥗',
+    title: 'المساعد الصحي الذكي',
     body: 'تذكير بمتابعة وجباتك اليوم!',
     url: './',
     tag: 'health-reminder'
@@ -71,12 +75,16 @@ self.addEventListener('push', (event) => {
   const options = {
     body: payload.body,
     icon: './icon.png',
-    badge: './icon.png',
+    badge: './badge.png',
     dir: 'rtl',
     lang: 'ar',
     tag: payload.tag || 'health-reminder',
     renotify: true,
     vibrate: [180, 80, 180],
+    actions: [
+      { action: 'open', title: 'سجّل وجبتك' },
+      { action: 'dismiss', title: 'إغلاق' }
+    ],
     data: { url: payload.url || './' }
   };
 
@@ -85,9 +93,12 @@ self.addEventListener('push', (event) => {
   );
 });
 
-// فتح التطبيق عند النقر على الإشعار
+// التعامل مع النقر على الإشعار أو أزراره التفاعلية
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  // زر "إغلاق": يغلق هذا الإشعار فقط محلياً بدون إبلاغ السيرفر أو التأثير على باقي الإشعارات
+  if (event.action === 'dismiss') return;
+
   const scopeUrl = self.registration.scope;
   const rawUrl = event.notification.data && event.notification.data.url;
   const targetUrl = (rawUrl && rawUrl !== './') ? new URL(rawUrl, scopeUrl).href : scopeUrl;
@@ -106,11 +117,57 @@ self.addEventListener('notificationclick', (event) => {
   );
 });
 
-// إعادة تجديد الاشتراك تلقائياً إذا قام النظام بتدوير رمز الإشعارات في الخلفية
+function urlBase64ToUint8ArraySW(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+async function readPushMeta() {
+  try {
+    const cache = await caches.open(PUSH_META_CACHE);
+    const res = await cache.match(PUSH_META_KEY);
+    if (!res) return {};
+    return await res.json();
+  } catch (e) {
+    return {};
+  }
+}
+
+// إعادة تجديد الاشتراك تلقائياً وإبلاغ Cloudflare فوراً عند تدوير مفتاح الإشعارات بالخلفية
 self.addEventListener('pushsubscriptionchange', (event) => {
-  event.waitUntil(
-    self.registration.pushManager.subscribe(
-      event.oldSubscription ? event.oldSubscription.options : { userVisibleOnly: true }
-    ).catch(() => {})
-  );
+  event.waitUntil((async () => {
+    try {
+      const meta = await readPushMeta();
+      const workerUrl = (meta.workerUrl || DEFAULT_WORKER_URL).replace(/\/+$/, '');
+      const deviceId = meta.deviceId;
+
+      let subscribeOpts = event.oldSubscription ? event.oldSubscription.options : null;
+      if (!subscribeOpts || !subscribeOpts.applicationServerKey) {
+        const keyRes = await fetch(`${workerUrl}/api/public-key`);
+        const keyData = await keyRes.json();
+        if (!keyRes.ok || !keyData.publicKey) return;
+        subscribeOpts = {
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8ArraySW(keyData.publicKey)
+        };
+      }
+
+      const newSub = await self.registration.pushManager.subscribe(subscribeOpts);
+      if (newSub && deviceId && workerUrl) {
+        await fetch(`${workerUrl}/api/subscribe`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ deviceId, subscription: newSub.toJSON() })
+        });
+      }
+    } catch (e) {
+      // صامت في الخلفية
+    }
+  })());
 });

@@ -1238,7 +1238,7 @@
       </div>
 
       <!-- شريط حالة السيرفر -->
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
         <div class="cal-stat-box">
           <div class="st-val st-green" id="adminSubCount">0</div>
           <div class="st-lbl">الأجهزة المشتركة</div>
@@ -1247,6 +1247,17 @@
           <div class="st-val st-blue" id="adminServerTime" style="font-size: 0.76rem;">--:--</div>
           <div class="st-lbl">توقيت السيرفر</div>
         </div>
+      </div>
+
+      <!-- سطر تشخيص آخر إرسال + زر تجديد اشتراك هذا الجهاز -->
+      <div style="background: var(--bg-input); border: 1px solid var(--glass-border); border-radius: 12px; padding: 9px 11px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px;">
+        <div id="adminLastDeliveryBox" style="font-size: 0.74rem; color: var(--text-sub); line-height: 1.5; display: flex; align-items: flex-start; gap: 6px;">
+          <svg class="ico ico-sm" style="flex-shrink:0; margin-top:2px; color: var(--accent-protein);" aria-hidden="true"><use href="#ico-info"></use></svg>
+          <span id="adminLastDeliveryText">آخر حالة إرسال: لا يوجد إرسال مسجّل بعد</span>
+        </div>
+        <button type="button" id="adminRenewSubBtn" class="notif-template-btn" style="width: 100%; justify-content: center; border-color: var(--accent-primary); color: var(--accent-primary); padding: 8px 10px;" onclick="manualRenewThisDeviceSubscription()">
+          <svg class="ico ico-sm" aria-hidden="true"><use href="#ico-refresh"></use></svg> تجديد اشتراك هذا الجهاز
+        </button>
       </div>
 
       <!-- قوالب سريعة -->
@@ -3902,6 +3913,7 @@
         });
         if (!subRes.ok) throw new Error("فشل تسجيل الجهاز");
         storageSet('health_push_enabled', '1');
+        savePushMetaForSW(deviceId, workerUrl);
         updateUserPushUI();
         showToast("تم تفعيل الإشعارات بنجاح — ستصلك التذكيرات حتى والتطبيق مغلق");
       } catch (e) {
@@ -3909,39 +3921,142 @@
       }
     }
 
-    // مزامنة صامتة تلقائية للاشتراك عند فتح التطبيق لضمان عدم اختفاء الجهاز من السيرفر بعد التحديثات
-    async function syncPushSubscriptionOnLoad() {
-      if (storageGet('health_push_enabled') !== '1') return;
+    // حفظ معرّف الجهاز ورابط السيرفر في Cache Storage ليقرأه sw.js عند تجديد المفتاح بالخلفية
+    async function savePushMetaForSW(deviceId, workerUrl) {
+      if (!('caches' in window)) return;
+      try {
+        const cache = await caches.open('health-push-meta');
+        await cache.put('/__push_meta__', new Response(JSON.stringify({ deviceId, workerUrl }), {
+          headers: { 'Content-Type': 'application/json' }
+        }));
+      } catch (e) {}
+    }
+
+    let _lastPushCheckTs = 0;
+
+    // فحص ذاتي ذكي للاشتراك (قراءة مجانية أولاً، ولا يكتب على KV إلا إذا اختفى الجهاز أو تغيّر المفتاح)
+    async function syncPushSubscriptionOnLoad(forceRenew = false) {
+      if (!forceRenew && storageGet('health_push_enabled') !== '1') return false;
       const workerUrl = getPushWorkerUrl();
-      if (!workerUrl) return;
-      if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+      if (!workerUrl) return false;
+      if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return false;
 
       if (Notification.permission === 'denied') {
         storageRemove('health_push_enabled');
         updateUserPushUI();
-        return;
+        return false;
       }
-      if (Notification.permission !== 'granted') return;
+      if (Notification.permission !== 'granted') return false;
+
+      const nowTs = Date.now();
+      if (!forceRenew && (nowTs - _lastPushCheckTs) < 120000) return false;
+      _lastPushCheckTs = nowTs;
+
+      const deviceId = getOrCreateDeviceId();
+      savePushMetaForSW(deviceId, workerUrl);
 
       try {
         const reg = await navigator.serviceWorker.ready;
         let sub = await reg.pushManager.getSubscription();
-        if (!sub) {
-          const keyRes = await fetch(`${workerUrl}/api/public-key`);
-          const keyData = await keyRes.json();
-          if (!keyRes.ok || !keyData.publicKey) return;
-          sub = await reg.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: urlBase64ToUint8Array(keyData.publicKey)
-          });
+
+        // إذا لم يكن تجديداً قسرياً وهناك اشتراك محلي، افحص أولاً هل السيرفر ما زال يحتفظ به (قراءة KV مجانية)
+        if (!forceRenew && sub && sub.endpoint) {
+          try {
+            const chkRes = await fetch(`${workerUrl}/api/sub-check`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ deviceId, endpoint: sub.endpoint })
+            });
+            if (chkRes.ok) {
+              const chk = await chkRes.json();
+              if (chk.registered && chk.endpointMatch) {
+                return true; // الجهاز مسجّل ومطابق — صفر كتابات KV!
+              }
+            }
+          } catch (e) {
+            return false; // لا يوجد إنترنت حالياً
+          }
         }
-        await fetch(`${workerUrl}/api/subscribe`, {
+
+        // الجهاز غير موجود على السيرفر أو تم طلب تجديد قسري -> نعمل اشتراك جديد نظيف
+        if (sub) {
+          try { await sub.unsubscribe(); } catch (e) {}
+        }
+        const keyRes = await fetch(`${workerUrl}/api/public-key`);
+        const keyData = await keyRes.json();
+        if (!keyRes.ok || !keyData.publicKey) return false;
+
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(keyData.publicKey)
+        });
+
+        const subRes = await fetch(`${workerUrl}/api/subscribe`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ deviceId: getOrCreateDeviceId(), subscription: sub.toJSON() })
+          body: JSON.stringify({ deviceId, subscription: sub.toJSON() })
         });
+        if (subRes.ok) {
+          storageSet('health_push_enabled', '1');
+          updateUserPushUI();
+          return true;
+        }
+        return false;
       } catch (e) {
-        // صامت عند عدم وجود إنترنت
+        return false;
+      }
+    }
+
+    function renderAdminLastDelivery(lastDelivery) {
+      const el = document.getElementById('adminLastDeliveryText');
+      if (!el) return;
+      if (!lastDelivery || !lastDelivery.time) {
+        el.textContent = 'آخر حالة إرسال: لا يوجد إرسال مسجّل بعد';
+        return;
+      }
+      const srcLabel = lastDelivery.source === 'scheduled' ? 'مجدول' : 'فوري';
+      const statusLabel = lastDelivery.lastStatus > 0 ? `HTTP ${lastDelivery.lastStatus}` : (lastDelivery.sent === 0 && lastDelivery.skipped === 0 ? 'لا يوجد مشتركين' : '—');
+      el.textContent = toEnglishDigits(
+        `آخر إرسال (${srcLabel}) ${lastDelivery.time}: نجح ${lastDelivery.sent || 0} | حُذف ${lastDelivery.removed || 0} | تخطّي ${lastDelivery.skipped || 0} (${statusLabel})`
+      );
+    }
+
+    async function manualRenewThisDeviceSubscription() {
+      const btn = document.getElementById('adminRenewSubBtn');
+      if (btn) { btn.disabled = true; btn.textContent = 'جاري تجديد الاشتراك...'; }
+      try {
+        if (Notification.permission !== 'granted') {
+          const perm = await Notification.requestPermission();
+          if (perm !== 'granted') {
+            showToast('يرجى السماح بإذن الإشعارات أولاً', true);
+            return;
+          }
+        }
+        const ok = await syncPushSubscriptionOnLoad(true);
+        if (!ok) {
+          showToast('تعذر تجديد اشتراك هذا الجهاز — تأكد من الإنترنت', true);
+          return;
+        }
+        // تحديث عداد الأجهزة وحالة السيرفر فوراً
+        const workerUrl = getPushWorkerUrl();
+        if (workerUrl && activeAdminSecret) {
+          const res = await fetch(`${workerUrl}/api/admin/state`, {
+            method: 'GET',
+            headers: { 'X-Admin-Secret': activeAdminSecret }
+          });
+          if (res.ok) {
+            const data = await res.json();
+            document.getElementById('adminSubCount').textContent = toEnglishDigits(data.subscriberCount || 0);
+            document.getElementById('adminServerTime').textContent = toEnglishDigits(data.serverTime || '--:--');
+            renderAdminLastDelivery(data.lastDelivery);
+          }
+        }
+        showToast('تم تجديد اشتراك هذا الجهاز بنجاح على السيرفر');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = `${iconSvg("refresh")} تجديد اشتراك هذا الجهاز`;
+        }
       }
     }
 
@@ -4016,6 +4131,7 @@
         adminSchedulesCache = Array.isArray(data.schedules) ? data.schedules : [];
         document.getElementById('adminSubCount').textContent = toEnglishDigits(data.subscriberCount || 0);
         document.getElementById('adminServerTime').textContent = toEnglishDigits(data.serverTime || '--:--');
+        renderAdminLastDelivery(data.lastDelivery);
         document.getElementById('vapidKeysOutput').style.display = 'none';
         resetSchedForm();
         renderAdminSchedules();
@@ -4321,6 +4437,11 @@
       initToastSwipe();
       updateUserPushUI();
       syncPushSubscriptionOnLoad();
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          syncPushSubscriptionOnLoad();
+        }
+      });
       armAndroidBackGuard();
     };
   </script>
