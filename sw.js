@@ -1,6 +1,6 @@
-// ==================== Service Worker v13 - المساعد الصحي الذكي ====================
+// ==================== Service Worker v14 - المساعد الصحي الذكي ====================
 // ارفع رقم الإصدار (v12 -> v13 -> ...) كلما عدّلت ملفات التطبيق على GitHub لتحديث الكاش تلقائياً
-const CACHE_NAME = 'health-app-v13';
+const CACHE_NAME = 'health-app-v14';
 const PUSH_META_CACHE = 'health-push-meta';
 const PUSH_META_KEY = '/__push_meta__';
 const DEFAULT_WORKER_URL = 'https://steep-field-be68health-push.rafea-shboul2.workers.dev';
@@ -101,7 +101,15 @@ self.addEventListener('notificationclick', (event) => {
 
   const scopeUrl = self.registration.scope;
   const rawUrl = event.notification.data && event.notification.data.url;
-  const targetUrl = (rawUrl && rawUrl !== './') ? new URL(rawUrl, scopeUrl).href : scopeUrl;
+  let targetUrl = scopeUrl;
+  if (rawUrl && rawUrl !== './') {
+    try {
+      const parsedUrl = new URL(rawUrl, scopeUrl);
+      if (parsedUrl.origin === self.location.origin) {
+        targetUrl = parsedUrl.href;
+      }
+    } catch (e) {}
+  }
 
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
