@@ -1218,12 +1218,16 @@
       </div>
       <div style="display: flex; flex-direction: column; gap: 10px;">
         <p style="font-size: 0.76rem; color: var(--text-sub); line-height: 1.5;">
-          يتم التحقق من كلمة السر مباشرة عبر سيرفر Cloudflare (لا تُحفظ كلمة السر داخل التطبيق نهائياً).
+          يتم التحقق من كلمة السر مباشرة عبر سيرفر Cloudflare (تُحفظ محلياً على جهازك فقط عند تفعيل خيار التذكّر).
         </p>
         <label style="font-size: 0.8rem; font-weight: bold; color: var(--text-sub);">رابط Cloudflare Worker:</label>
         <input type="url" class="sidebar-input" id="adminWorkerUrlInput" placeholder="https://health-push-worker.xxxx.workers.dev" dir="ltr">
         <label style="font-size: 0.8rem; font-weight: bold; color: var(--text-sub);">كلمة سر غرفة التحكم (ADMIN_SECRET):</label>
         <input type="password" class="sidebar-input" id="adminSecretInput" placeholder="أدخل كلمة السر السيرفرية" onkeydown="if(event.key==='Enter') verifyAndOpenNotifControl()">
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 0.78rem; color: var(--text-main); font-weight: 700; cursor: pointer;">
+          <input type="checkbox" id="adminRememberCheck" checked style="width: 18px; height: 18px; accent-color: var(--accent-primary); -webkit-appearance: checkbox;">
+          <span>تذكّرني على هذا الجهاز (دخول فوري بدون كتابة كلمة السر)</span>
+        </label>
         <button class="btn-main" id="adminLoginBtn" onclick="verifyAndOpenNotifControl()"><svg class="ico" aria-hidden="true"><use href="#ico-unlock"></use></svg> دخول لغرفة التحكم</button>
       </div>
     </div>
@@ -1234,7 +1238,10 @@
     <div class="day-modal-content" style="max-width: 470px; max-height: 88vh;">
       <div class="day-modal-header">
         <h3 class="ico-inline-hdr"><svg class="ico" aria-hidden="true"><use href="#ico-radio"></use></svg> غرفة تحكم الإشعارات</h3>
-        <button class="close-sidebar-btn" onclick="closeNotifControlModal()"><svg class="ico" aria-hidden="true"><use href="#ico-x"></use></svg></button>
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <button type="button" id="adminLogoutBtn" onclick="logoutNotifControl()" style="background: transparent; border: 1px solid var(--accent-fats); color: var(--accent-fats); border-radius: 10px; padding: 5px 9px; font-size: 0.72rem; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;" title="مسح كلمة السر المحفوظة وتسجيل الخروج"><svg class="ico ico-sm" aria-hidden="true"><use href="#ico-lock"></use></svg> تسجيل خروج</button>
+          <button class="close-sidebar-btn" onclick="closeNotifControlModal()"><svg class="ico" aria-hidden="true"><use href="#ico-x"></use></svg></button>
+        </div>
       </div>
 
       <!-- شريط حالة السيرفر -->
@@ -4100,13 +4107,21 @@
       if (secretTapCount >= 5) {
         secretTapCount = 0;
         clearTimeout(secretTapTimer);
-        openNotifAdminAuthModal();
+        const savedSecret = storageGet('health_push_admin_secret');
+        const savedUrl = getPushWorkerUrl();
+        if (savedSecret && savedUrl && savedUrl.startsWith('https://')) {
+          verifyAndOpenNotifControl(true);
+        } else {
+          openNotifAdminAuthModal();
+        }
       }
     }
 
     function openNotifAdminAuthModal() {
       document.getElementById('adminWorkerUrlInput').value = getPushWorkerUrl();
       document.getElementById('adminSecretInput').value = "";
+      const remEl = document.getElementById('adminRememberCheck');
+      if (remEl) remEl.checked = true;
       document.getElementById('notifAdminAuthModal').classList.add('active');
       setModalScrollLock(true);
     }
@@ -4116,21 +4131,32 @@
       setModalScrollLock(false);
     }
 
-    async function verifyAndOpenNotifControl() {
-      const workerUrl = document.getElementById('adminWorkerUrlInput').value.trim().replace(/\/+$/, '');
-      const secret = document.getElementById('adminSecretInput').value.trim();
+    async function verifyAndOpenNotifControl(isAutoLogin = false) {
+      const workerUrl = isAutoLogin
+        ? getPushWorkerUrl()
+        : document.getElementById('adminWorkerUrlInput').value.trim().replace(/\/+$/, '');
+      const secret = isAutoLogin
+        ? (storageGet('health_push_admin_secret') || '').trim()
+        : document.getElementById('adminSecretInput').value.trim();
+
       if (!workerUrl || !workerUrl.startsWith('https://')) {
+        if (isAutoLogin) { openNotifAdminAuthModal(); return; }
         showToast("يرجى إدخال رابط Cloudflare Worker يبدأ بـ https://", true);
         return;
       }
       if (!secret) {
+        if (isAutoLogin) { openNotifAdminAuthModal(); return; }
         showToast("يرجى إدخال كلمة سر غرفة التحكم", true);
         return;
       }
 
       const btn = document.getElementById('adminLoginBtn');
-      btn.disabled = true;
-      btn.textContent = "جاري التحقق من السيرفر...";
+      if (!isAutoLogin && btn) {
+        btn.disabled = true;
+        btn.textContent = "جاري التحقق من السيرفر...";
+      } else if (isAutoLogin) {
+        showToast("جاري فتح غرفة التحكم...");
+      }
 
       try {
         const res = await fetch(`${workerUrl}/api/admin/state`, {
@@ -4139,6 +4165,12 @@
         });
         const data = await res.json();
         if (res.status === 401) {
+          if (isAutoLogin) {
+            storageRemove('health_push_admin_secret');
+            showToast("كلمة السر المحفوظة تغيّرت — يرجى إدخالها من جديد", true);
+            openNotifAdminAuthModal();
+            return;
+          }
           showToast("كلمة سر غرفة التحكم غير صحيحة", true);
           return;
         }
@@ -4148,12 +4180,20 @@
         }
 
         storageSet('health_push_worker_url', workerUrl);
+        if (!isAutoLogin) {
+          const remEl = document.getElementById('adminRememberCheck');
+          if (remEl && remEl.checked) {
+            storageSet('health_push_admin_secret', secret);
+          } else {
+            storageRemove('health_push_admin_secret');
+          }
+        }
         activeAdminSecret = secret;
         adminSchedulesCache = Array.isArray(data.schedules) ? data.schedules : [];
         document.getElementById('adminSubCount').textContent = toEnglishDigits(data.subscriberCount || 0);
         document.getElementById('adminServerTime').textContent = toEnglishDigits(data.serverTime || '--:--');
         renderAdminLastDelivery(data.lastDelivery);
-            renderAdminEventLog(data.eventLog);
+        renderAdminEventLog(data.eventLog);
         document.getElementById('vapidKeysOutput').style.display = 'none';
         resetSchedForm();
         renderAdminSchedules();
@@ -4164,13 +4204,22 @@
       } catch (e) {
         showToast(`تعذر الاتصال بـ Cloudflare: ${e.message}`, true);
       } finally {
-        btn.disabled = false;
-        btn.innerHTML = `${iconSvg("unlock")} دخول لغرفة التحكم`;
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = `${iconSvg("unlock")} دخول لغرفة التحكم`;
+        }
       }
     }
 
+    function logoutNotifControl() {
+      storageRemove('health_push_admin_secret');
+      activeAdminSecret = "";
+      closeNotifControlModal();
+      showToast("تم تسجيل الخروج ومسح كلمة السر المحفوظة من هذا الجهاز");
+    }
+
     function closeNotifControlModal() {
-      activeAdminSecret = ""; // مسح كلمة السر من الذاكرة فور الإغلاق
+      activeAdminSecret = ""; // مسح كلمة السر من الذاكرة المؤقتة فور الإغلاق
       document.getElementById('notifControlModal').classList.remove('active');
       setModalScrollLock(false);
     }
