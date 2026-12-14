@@ -1258,6 +1258,10 @@
         <button type="button" id="adminRenewSubBtn" class="notif-template-btn" style="width: 100%; justify-content: center; border-color: var(--accent-primary); color: var(--accent-primary); padding: 8px 10px;" onclick="manualRenewThisDeviceSubscription()">
           <svg class="ico ico-sm" aria-hidden="true"><use href="#ico-refresh"></use></svg> تجديد اشتراك هذا الجهاز
         </button>
+        <div id="adminEventLogWrap" style="border-top: 1px dashed var(--glass-border); padding-top: 7px; margin-top: 2px;">
+          <div style="font-size: 0.72rem; font-weight: 800; color: var(--text-sub); margin-bottom: 4px;">الصندوق الأسود (آخر 5 أحداث للسيرفر):</div>
+          <div id="adminEventLogList" style="display: flex; flex-direction: column; gap: 4px; font-size: 0.7rem; line-height: 1.45; color: var(--text-sub);">لا توجد أحداث مسجّلة بعد</div>
+        </div>
       </div>
 
       <!-- قوالب سريعة -->
@@ -3950,7 +3954,6 @@
 
       const nowTs = Date.now();
       if (!forceRenew && (nowTs - _lastPushCheckTs) < 120000) return false;
-      _lastPushCheckTs = nowTs;
 
       const deviceId = getOrCreateDeviceId();
       savePushMetaForSW(deviceId, workerUrl);
@@ -3970,6 +3973,7 @@
             if (chkRes.ok) {
               const chk = await chkRes.json();
               if (chk.registered && chk.endpointMatch) {
+                _lastPushCheckTs = Date.now();
                 return true; // الجهاز مسجّل ومطابق — صفر كتابات KV!
               }
             }
@@ -3997,6 +4001,7 @@
           body: JSON.stringify({ deviceId, subscription: sub.toJSON() })
         });
         if (subRes.ok) {
+          _lastPushCheckTs = Date.now();
           storageSet('health_push_enabled', '1');
           updateUserPushUI();
           return true;
@@ -4019,6 +4024,21 @@
       el.textContent = toEnglishDigits(
         `آخر إرسال (${srcLabel}) ${lastDelivery.time}: نجح ${lastDelivery.sent || 0} | حُذف ${lastDelivery.removed || 0} | تخطّي ${lastDelivery.skipped || 0} (${statusLabel})`
       );
+    }
+
+    function renderAdminEventLog(eventLog) {
+      const box = document.getElementById('adminEventLogList');
+      if (!box) return;
+      if (!Array.isArray(eventLog) || eventLog.length === 0) {
+        box.textContent = 'لا توجد أحداث مسجّلة بعد';
+        return;
+      }
+      box.innerHTML = eventLog.slice(0, 5).map(ev => {
+        const color = ev.type === 'err' ? 'var(--accent-fats)' : (ev.type === 'warn' ? '#d97706' : 'var(--accent-primary)');
+        const timeStr = toEnglishDigits(escapeHTML(ev.time || ''));
+        const msgStr = toEnglishDigits(escapeHTML(ev.msg || ''));
+        return `<div style="display:flex; gap:6px; align-items:flex-start;"><span style="color:${color}; font-weight:900;">•</span><span><b style="color:var(--text-main);" dir="ltr">${timeStr}</b> — ${msgStr}</span></div>`;
+      }).join('');
     }
 
     async function manualRenewThisDeviceSubscription() {
@@ -4049,6 +4069,7 @@
             document.getElementById('adminSubCount').textContent = toEnglishDigits(data.subscriberCount || 0);
             document.getElementById('adminServerTime').textContent = toEnglishDigits(data.serverTime || '--:--');
             renderAdminLastDelivery(data.lastDelivery);
+            renderAdminEventLog(data.eventLog);
           }
         }
         showToast('تم تجديد اشتراك هذا الجهاز بنجاح على السيرفر');
@@ -4132,6 +4153,7 @@
         document.getElementById('adminSubCount').textContent = toEnglishDigits(data.subscriberCount || 0);
         document.getElementById('adminServerTime').textContent = toEnglishDigits(data.serverTime || '--:--');
         renderAdminLastDelivery(data.lastDelivery);
+            renderAdminEventLog(data.eventLog);
         document.getElementById('vapidKeysOutput').style.display = 'none';
         resetSchedForm();
         renderAdminSchedules();
@@ -4441,6 +4463,9 @@
         if (document.visibilityState === 'visible') {
           syncPushSubscriptionOnLoad();
         }
+      });
+      window.addEventListener('online', () => {
+        syncPushSubscriptionOnLoad();
       });
       armAndroidBackGuard();
     };
