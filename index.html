@@ -883,6 +883,375 @@
       background: var(--bg-input); color: var(--text-main); font-size: 0.72rem; font-weight: 700; cursor: pointer;
     }
     .notif-template-btn:active { border-color: var(--accent-primary); transform: scale(0.97); }
+
+    /* ==================== غرفة تحكم الإشعارات كصفحة كاملة (v18) ==================== */
+    #notifControlModal.notif-fullscreen {
+      padding: 0;
+      background: var(--bg-body);
+      backdrop-filter: none;
+      align-items: stretch;
+      justify-content: stretch;
+    }
+    #notifControlModal.notif-fullscreen.active {
+      animation: ncrSlideIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes ncrSlideIn {
+      from { opacity: 0; transform: translateY(18px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .ncr-page {
+      width: 100%;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-body);
+      overflow: hidden;
+    }
+    .ncr-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: max(12px, env(safe-area-inset-top)) 14px 12px 14px;
+      background: var(--bg-card-solid);
+      border-bottom: 1px solid var(--glass-border);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+    }
+    .ncr-header-start {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .ncr-header-title {
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: var(--accent-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ncr-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .ncr-icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      border: 1px solid var(--glass-border);
+      background: var(--bg-input);
+      color: var(--text-main);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .ncr-icon-btn:active { transform: scale(0.94); border-color: var(--accent-primary); }
+    .ncr-icon-btn.spinning svg { animation: ncrSpin 0.75s linear infinite; }
+    @keyframes ncrSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .ncr-logout-btn {
+      background: transparent;
+      border: 1px solid var(--accent-fats);
+      color: var(--accent-fats);
+      border-radius: 11px;
+      padding: 6px 10px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .ncr-logout-btn:active { transform: scale(0.96); background: rgba(239, 68, 68, 0.08); }
+    .ncr-body {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 14px 14px max(28px, env(safe-area-inset-bottom)) 14px;
+    }
+    .ncr-inner {
+      max-width: 560px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .ncr-card {
+      background: var(--bg-card-solid);
+      border: 1px solid var(--glass-border);
+      border-radius: 18px;
+      padding: 14px;
+      box-shadow: var(--shadow-card);
+    }
+    .ncr-kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.35fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .ncr-kpi-box {
+      background: var(--bg-input);
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+    .ncr-kpi-box .st-val { font-size: 1.08rem; font-weight: 900; line-height: 1.3; }
+    .ncr-kpi-box .st-lbl { font-size: 0.7rem; color: var(--text-sub); font-weight: 700; margin-top: 2px; }
+    .ncr-diag-bar {
+      background: var(--bg-input);
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      padding: 9px 11px;
+      font-size: 0.74rem;
+      color: var(--text-sub);
+      line-height: 1.55;
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+    .ncr-accordion {
+      margin-top: 10px;
+      background: var(--bg-input);
+      border: 1px solid var(--glass-border);
+      border-radius: 13px;
+      overflow: hidden;
+    }
+    .ncr-accordion summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: var(--text-main);
+      user-select: none;
+    }
+    .ncr-accordion summary::-webkit-details-marker { display: none; }
+    .ncr-accordion-chev { transition: transform 0.2s ease; color: var(--text-sub); }
+    .ncr-accordion[open] .ncr-accordion-chev { transform: rotate(-90deg); }
+    .ncr-accordion-body {
+      padding: 0 12px 11px 12px;
+      border-top: 1px dashed var(--glass-border);
+      padding-top: 8px;
+    }
+    .ncr-badge-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.14);
+      color: var(--accent-primary);
+      font-size: 0.68rem;
+      font-weight: 800;
+    }
+    .ncr-seg-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      background: var(--bg-input);
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
+      padding: 4px;
+    }
+    .ncr-seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-sub);
+      border-radius: 11px;
+      padding: 10px 8px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.18s ease;
+    }
+    .ncr-seg-btn.active {
+      background: var(--bg-card-solid);
+      color: var(--accent-primary);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    }
+    .ncr-tab-panel { display: none; flex-direction: column; gap: 12px; }
+    .ncr-tab-panel.active { display: flex; }
+
+    /* منتقي الوقت المخصص بنظام 12 ساعة (ص / م) */
+    .time12-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg-input);
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
+      padding: 7px 10px;
+      margin-bottom: 10px;
+    }
+    .time12-label {
+      font-size: 0.78rem;
+      color: var(--text-sub);
+      font-weight: 800;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .time12-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+    .time12-hm-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      direction: ltr;
+    }
+    .time12-select {
+      appearance: none;
+      -webkit-appearance: none;
+      background: var(--bg-card-solid);
+      color: var(--text-main);
+      border: 1px solid var(--glass-border);
+      border-radius: 10px;
+      padding: 7px 10px;
+      min-width: 52px;
+      text-align: center;
+      text-align-last: center;
+      font-size: 0.94rem;
+      font-weight: 800;
+      cursor: pointer;
+      outline: none;
+    }
+    .time12-select:focus { border-color: var(--accent-primary); }
+    .time12-colon {
+      font-size: 1rem;
+      font-weight: 900;
+      color: var(--text-sub);
+    }
+    .time12-period {
+      display: inline-flex;
+      background: var(--bg-card-solid);
+      border: 1px solid var(--glass-border);
+      border-radius: 10px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .time12-period-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-sub);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .time12-period-btn.active {
+      background: var(--accent-primary);
+      color: #ffffff;
+    }
+
+    /* مفتاح التبديل الحديث للإشعارات المجدولة */
+    .ncr-switch {
+      position: relative;
+      width: 42px;
+      height: 24px;
+      border-radius: 999px;
+      border: none;
+      background: rgba(148, 163, 184, 0.35);
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+      transition: background 0.2s ease;
+    }
+    .ncr-switch.on { background: var(--accent-primary); }
+    .ncr-switch::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+      transition: transform 0.2s ease;
+    }
+    .ncr-switch.on::after { transform: translateX(-18px); }
+    .ncr-sched-card {
+      background: var(--bg-card-solid);
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      padding: 12px 13px;
+      margin-bottom: 9px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+      transition: opacity 0.2s ease;
+    }
+    .ncr-sched-card.paused { opacity: 0.56; }
+    .ncr-sched-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .ncr-time-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(16, 185, 129, 0.13);
+      color: var(--accent-primary);
+      border-radius: 8px;
+      padding: 2px 8px;
+      font-size: 0.72rem;
+      font-weight: 800;
+    }
+    .ncr-meta-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      background: var(--bg-input);
+      color: var(--text-sub);
+      border-radius: 8px;
+      padding: 2px 7px;
+      font-size: 0.69rem;
+      font-weight: 700;
+    }
+    .ncr-meta-chip.smart {
+      background: rgba(139, 92, 246, 0.14);
+      color: var(--accent-purple);
+    }
     #confirmModal { z-index: 2300 !important; }
 
     .meal-title { font-size: 1.05rem; font-weight: 800; margin-bottom: 8px; color: var(--text-main); }
@@ -1233,102 +1602,250 @@
     </div>
   </div>
 
-  <!-- غرفة تحكم الإشعارات المجدولة والفورية -->
-  <div class="day-modal" id="notifControlModal" onclick="closeModalOnOverlay(event, 'notifControlModal')">
-    <div class="day-modal-content" style="max-width: 470px; max-height: 88vh;">
-      <div class="day-modal-header">
-        <h3 class="ico-inline-hdr"><svg class="ico" aria-hidden="true"><use href="#ico-radio"></use></svg> غرفة تحكم الإشعارات</h3>
-        <div style="display: flex; align-items: center; gap: 6px;">
-          <button type="button" id="adminLogoutBtn" onclick="logoutNotifControl()" style="background: transparent; border: 1px solid var(--accent-fats); color: var(--accent-fats); border-radius: 10px; padding: 5px 9px; font-size: 0.72rem; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;" title="مسح كلمة السر المحفوظة وتسجيل الخروج"><svg class="ico ico-sm" aria-hidden="true"><use href="#ico-lock"></use></svg> تسجيل خروج</button>
-          <button class="close-sidebar-btn" onclick="closeNotifControlModal()"><svg class="ico" aria-hidden="true"><use href="#ico-x"></use></svg></button>
+  <!-- غرفة تحكم الإشعارات المجدولة والفورية (صفحة كاملة v18) -->
+  <div class="day-modal notif-fullscreen" id="notifControlModal" role="dialog" aria-modal="true" aria-label="غرفة تحكم الإشعارات">
+    <div class="ncr-page">
+      <!-- شريط علوي ثابت -->
+      <div class="ncr-header">
+        <div class="ncr-header-start">
+          <button type="button" class="ncr-icon-btn" onclick="closeNotifControlModal()" aria-label="رجوع وإغلاق غرفة التحكم" title="رجوع">
+            <svg class="ico" aria-hidden="true"><use href="#ico-chev-right"></use></svg>
+          </button>
+          <h3 class="ncr-header-title"><svg class="ico" aria-hidden="true"><use href="#ico-radio"></use></svg> غرفة تحكم الإشعارات</h3>
+        </div>
+        <div class="ncr-header-actions">
+          <button type="button" class="ncr-icon-btn" id="ncrRefreshBtn" onclick="refreshNotifControlState()" aria-label="تحديث حالة السيرفر" title="تحديث">
+            <svg class="ico ico-sm" aria-hidden="true"><use href="#ico-refresh"></use></svg>
+          </button>
+          <button type="button" id="adminLogoutBtn" class="ncr-logout-btn" onclick="logoutNotifControl()" title="مسح كلمة السر المحفوظة وتسجيل الخروج">
+            <svg class="ico ico-sm" aria-hidden="true"><use href="#ico-lock"></use></svg> تسجيل خروج
+          </button>
         </div>
       </div>
 
-      <!-- شريط حالة السيرفر -->
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
-        <div class="cal-stat-box">
-          <div class="st-val st-green" id="adminSubCount">0</div>
-          <div class="st-lbl">الأجهزة المشتركة</div>
-        </div>
-        <div class="cal-stat-box">
-          <div class="st-val st-blue" id="adminServerTime" style="font-size: 0.76rem;">--:--</div>
-          <div class="st-lbl">توقيت السيرفر</div>
+      <!-- محتوى الصفحة القابل للتمرير -->
+      <div class="ncr-body" id="ncrScrollBody">
+        <div class="ncr-inner">
+
+          <!-- بطاقة حالة السيرفر والصندوق الأسود -->
+          <div class="ncr-card">
+            <div class="ncr-kpi-grid">
+              <div class="ncr-kpi-box">
+                <div class="st-val st-green" id="adminSubCount">0</div>
+                <div class="st-lbl">الأجهزة المشتركة</div>
+              </div>
+              <div class="ncr-kpi-box">
+                <div class="st-val st-blue" id="adminServerTime" style="font-size: 0.86rem;">--:--</div>
+                <div class="st-lbl">توقيت السيرفر</div>
+              </div>
+            </div>
+
+            <div class="ncr-diag-bar" id="adminLastDeliveryBox">
+              <svg class="ico ico-sm" style="flex-shrink:0; margin-top:2px; color: var(--accent-protein);" aria-hidden="true"><use href="#ico-info"></use></svg>
+              <span id="adminLastDeliveryText">آخر حالة إرسال: لا يوجد إرسال مسجّل بعد</span>
+            </div>
+
+            <button type="button" id="adminRenewSubBtn" class="notif-template-btn" style="width: 100%; justify-content: center; border-color: var(--accent-primary); color: var(--accent-primary); padding: 9px 10px; display: inline-flex; align-items: center; gap: 6px;" onclick="manualRenewThisDeviceSubscription()">
+              <svg class="ico ico-sm" aria-hidden="true"><use href="#ico-refresh"></use></svg> تجديد اشتراك هذا الجهاز
+            </button>
+
+            <details class="ncr-accordion" id="adminBlackBoxAccordion">
+              <summary>
+                <span style="display: inline-flex; align-items: center; gap: 6px;">
+                  <svg class="ico ico-sm" style="color: var(--accent-primary);" aria-hidden="true"><use href="#ico-shield"></use></svg>
+                  <span>الصندوق الأسود (آخر 5 أحداث للسيرفر)</span>
+                  <span class="ncr-badge-pill" id="adminEventCountBadge">0</span>
+                </span>
+                <svg class="ico ico-sm ncr-accordion-chev" aria-hidden="true"><use href="#ico-chev-left"></use></svg>
+              </summary>
+              <div class="ncr-accordion-body">
+                <div id="adminEventLogList" style="display: flex; flex-direction: column; gap: 6px; font-size: 0.72rem; line-height: 1.5; color: var(--text-sub);">لا توجد أحداث مسجّلة بعد</div>
+              </div>
+            </details>
+          </div>
+
+          <!-- شريط التبويبات المقسّم (المجدولة | إرسال فوري) -->
+          <div class="ncr-seg-tabs" role="tablist" aria-label="أقسام غرفة التحكم">
+            <button type="button" role="tab" aria-selected="true" class="ncr-seg-btn active" id="ncrTabBtnSchedules" onclick="switchNotifControlTab('schedules')">
+              <svg class="ico ico-sm" aria-hidden="true"><use href="#ico-clock"></use></svg>
+              <span>المجدولة</span>
+              <span class="ncr-badge-pill" id="ncrSchedCountBadge">0</span>
+            </button>
+            <button type="button" role="tab" aria-selected="false" class="ncr-seg-btn" id="ncrTabBtnInstant" onclick="switchNotifControlTab('instant')">
+              <svg class="ico ico-sm" aria-hidden="true"><use href="#ico-send"></use></svg>
+              <span>إرسال فوري</span>
+            </button>
+          </div>
+
+          <!-- التبويب الأول: الإشعارات المجدولة -->
+          <div class="ncr-tab-panel active" id="ncrPanelSchedules" role="tabpanel">
+            <!-- قوالب سريعة بنظام 12 ساعة -->
+            <div class="ncr-card" style="padding: 12px;">
+              <label style="display:flex; font-size: 0.78rem; color: var(--text-sub); font-weight: 800; margin-bottom: 8px;" class="ico-inline-hdr"><svg class="ico ico-sm" aria-hidden="true"><use href="#ico-zap"></use></svg> قوالب جاهزة بضغطة زر:</label>
+              <div class="notif-template-row" style="margin-bottom: 0;">
+                <button type="button" class="notif-template-btn" onclick="applyNotifTemplate('breakfast')"><svg class="ico ico-sm" aria-hidden="true"><use href="#ico-utensils"></use></svg> فطور (9:30 ص)</button>
+                <button type="button" class="notif-template-btn" onclick="applyNotifTemplate('lunch')"><svg class="ico ico-sm" aria-hidden="true"><use href="#ico-utensils"></use></svg> غداء (2:30 م)</button>
+                <button type="button" class="notif-template-btn" onclick="applyNotifTemplate('forgot')"><svg class="ico ico-sm" aria-hidden="true"><use href="#ico-bell"></use></svg> نسيت وجباتك (8:00 م)</button>
+                <button type="button" class="notif-template-btn" onclick="applyNotifTemplate('archive')"><svg class="ico ico-sm" aria-hidden="true"><use href="#ico-archive"></use></svg> ترحيل اليوم (10:00 م)</button>
+              </div>
+            </div>
+
+            <!-- نموذج إضافة / تعديل إشعار مجدول -->
+            <div class="ncr-card" id="schedFormCard">
+              <div style="font-size: 0.86rem; font-weight: 800; color: var(--accent-primary); margin-bottom: 10px;" id="schedFormTitle" class="ico-inline-hdr"><svg class="ico ico-sm" aria-hidden="true"><use href="#ico-plus"></use></svg> جدولة إشعار جديد</div>
+              <input type="hidden" id="editSchedId">
+              <input type="text" class="sidebar-input" id="schedTitleInput" placeholder="عنوان الإشعار (مثال: تذكير الوجبات)">
+              <input type="text" class="sidebar-input" id="schedBodyInput" placeholder="محتوى الإشعار (مثال: نسيت تسجّل وجباتك اليوم!)">
+
+              <!-- منتقي الوقت المخصص 12 ساعة (ص / م) -->
+              <div class="time12-wrap">
+                <span class="time12-label"><svg class="ico ico-sm" aria-hidden="true"><use href="#ico-clock"></use></svg> الوقت:</span>
+                <div class="time12-controls">
+                  <div class="time12-hm-group">
+                    <select id="schedHour12" class="time12-select" aria-label="الساعة">
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                  <option value="3">3</option>
+                  <option value="4">4</option>
+                  <option value="5">5</option>
+                  <option value="6">6</option>
+                  <option value="7">7</option>
+                  <option value="8">8</option>
+                  <option value="9">9</option>
+                  <option value="10">10</option>
+                  <option value="11">11</option>
+                  <option value="12">12</option>
+                    </select>
+                    <span class="time12-colon">:</span>
+                    <select id="schedMin12" class="time12-select" aria-label="الدقيقة">
+                  <option value="00">00</option>
+                  <option value="01">01</option>
+                  <option value="02">02</option>
+                  <option value="03">03</option>
+                  <option value="04">04</option>
+                  <option value="05">05</option>
+                  <option value="06">06</option>
+                  <option value="07">07</option>
+                  <option value="08">08</option>
+                  <option value="09">09</option>
+                  <option value="10">10</option>
+                  <option value="11">11</option>
+                  <option value="12">12</option>
+                  <option value="13">13</option>
+                  <option value="14">14</option>
+                  <option value="15">15</option>
+                  <option value="16">16</option>
+                  <option value="17">17</option>
+                  <option value="18">18</option>
+                  <option value="19">19</option>
+                  <option value="20">20</option>
+                  <option value="21">21</option>
+                  <option value="22">22</option>
+                  <option value="23">23</option>
+                  <option value="24">24</option>
+                  <option value="25">25</option>
+                  <option value="26">26</option>
+                  <option value="27">27</option>
+                  <option value="28">28</option>
+                  <option value="29">29</option>
+                  <option value="30">30</option>
+                  <option value="31">31</option>
+                  <option value="32">32</option>
+                  <option value="33">33</option>
+                  <option value="34">34</option>
+                  <option value="35">35</option>
+                  <option value="36">36</option>
+                  <option value="37">37</option>
+                  <option value="38">38</option>
+                  <option value="39">39</option>
+                  <option value="40">40</option>
+                  <option value="41">41</option>
+                  <option value="42">42</option>
+                  <option value="43">43</option>
+                  <option value="44">44</option>
+                  <option value="45">45</option>
+                  <option value="46">46</option>
+                  <option value="47">47</option>
+                  <option value="48">48</option>
+                  <option value="49">49</option>
+                  <option value="50">50</option>
+                  <option value="51">51</option>
+                  <option value="52">52</option>
+                  <option value="53">53</option>
+                  <option value="54">54</option>
+                  <option value="55">55</option>
+                  <option value="56">56</option>
+                  <option value="57">57</option>
+                  <option value="58">58</option>
+                  <option value="59">59</option>
+                    </select>
+                  </div>
+                  <div class="time12-period" role="group" aria-label="صباحاً أو مساءً">
+                    <button type="button" class="time12-period-btn" id="schedPeriodAM" data-period="AM" onclick="setSchedPeriod('AM')">ص</button>
+                    <button type="button" class="time12-period-btn active" id="schedPeriodPM" data-period="PM" onclick="setSchedPeriod('PM')">م</button>
+                  </div>
+                </div>
+              </div>
+
+              <label style="display:flex; font-size: 0.74rem; color: var(--text-sub); font-weight: 700; margin-bottom: 6px;" class="ico-inline-hdr"><svg class="ico ico-sm" aria-hidden="true"><use href="#ico-calendar"></use></svg> أيام التكرار (اتركها كلها غير محددة للتكرار يومياً):</label>
+              <div class="day-chip-row" id="schedDaysRow">
+                <button type="button" class="day-chip" data-day="0" onclick="toggleSchedDay(this)">ح</button>
+                <button type="button" class="day-chip" data-day="1" onclick="toggleSchedDay(this)">ن</button>
+                <button type="button" class="day-chip" data-day="2" onclick="toggleSchedDay(this)">ث</button>
+                <button type="button" class="day-chip" data-day="3" onclick="toggleSchedDay(this)">ر</button>
+                <button type="button" class="day-chip" data-day="4" onclick="toggleSchedDay(this)">خ</button>
+                <button type="button" class="day-chip" data-day="5" onclick="toggleSchedDay(this)">ج</button>
+                <button type="button" class="day-chip" data-day="6" onclick="toggleSchedDay(this)">س</button>
+              </div>
+              <label style="display: flex; align-items: center; gap: 8px; font-size: 0.78rem; color: var(--text-main); font-weight: 700; margin-bottom: 12px; cursor: pointer;">
+                <input type="checkbox" id="schedSkipLogged" style="width: 18px; height: 18px; accent-color: var(--accent-primary); -webkit-appearance: checkbox;">
+                <span class="ico-inline-hdr"><svg class="ico ico-sm" aria-hidden="true"><use href="#ico-sparkles"></use></svg> شرط ذكي: تخطّي من سجّل وجبة اليوم</span>
+              </label>
+              <div style="display: flex; gap: 8px;">
+                <button class="btn-main" style="flex: 1; padding: 11px; font-size: 0.84rem;" onclick="saveNotifSchedule()"><svg class="ico" aria-hidden="true"><use href="#ico-check"></use></svg> حفظ الإشعار في السيرفر</button>
+                <button class="sidebar-btn" id="cancelEditSchedBtn" style="display: none; width: auto; padding: 10px 14px; margin-bottom: 0;" onclick="resetSchedForm()">إلغاء</button>
+              </div>
+            </div>
+
+            <!-- قائمة الإشعارات المجدولة بارتفاع كامل مريح -->
+            <div>
+              <div style="font-size: 0.84rem; font-weight: 800; color: var(--text-sub); margin: 2px 4px 8px;" class="ico-inline-hdr"><svg class="ico ico-sm" aria-hidden="true"><use href="#ico-list"></use></svg> الإشعارات المجدولة حالياً:</div>
+              <div id="adminSchedulesList"></div>
+            </div>
+          </div>
+
+          <!-- التبويب الثاني: الإرسال الفوري والأدوات المتقدمة -->
+          <div class="ncr-tab-panel" id="ncrPanelInstant" role="tabpanel">
+            <div class="ncr-card" style="border-color: rgba(59, 130, 246, 0.35);">
+              <div style="font-size: 0.88rem; font-weight: 800; color: var(--accent-protein); margin-bottom: 10px;" class="ico-inline-hdr"><svg class="ico ico-sm" aria-hidden="true"><use href="#ico-send"></use></svg> إرسال إشعار فوري الآن لكل المشتركين</div>
+              <input type="text" class="sidebar-input" id="instantTitleInput" placeholder="العنوان (مثال: تذكير سريع)">
+              <input type="text" class="sidebar-input" id="instantBodyInput" placeholder="نص الإشعار الفوري">
+              <label style="display: flex; align-items: center; gap: 8px; font-size: 0.78rem; color: var(--text-main); font-weight: 700; margin-bottom: 12px; cursor: pointer;">
+                <input type="checkbox" id="instantSkipLogged" style="width: 18px; height: 18px; accent-color: var(--accent-protein); -webkit-appearance: checkbox;">
+                <span>تخطّي من سجّل وجبة اليوم</span>
+              </label>
+              <button class="btn-main" id="sendInstantNotifBtn" style="width: 100%; background: var(--btn-voice); padding: 11px; font-size: 0.86rem;" onclick="sendInstantNotification()"><svg class="ico" aria-hidden="true"><use href="#ico-send"></use></svg> إرسال الآن</button>
+            </div>
+
+            <!-- أداة توليد مفاتيح VAPID داخل قسم مطوي ثانوي -->
+            <details class="ncr-accordion">
+              <summary>
+                <span style="display: inline-flex; align-items: center; gap: 6px; color: var(--accent-carbs);">
+                  <svg class="ico ico-sm" aria-hidden="true"><use href="#ico-key"></use></svg>
+                  <span>أدوات متقدمة: توليد مفاتيح VAPID</span>
+                </span>
+                <svg class="ico ico-sm ncr-accordion-chev" aria-hidden="true"><use href="#ico-chev-left"></use></svg>
+              </summary>
+              <div class="ncr-accordion-body">
+                <p style="font-size: 0.72rem; color: var(--text-sub); margin-bottom: 8px; line-height: 1.5;">تُستخدم فقط عند تأسيس سيرفر Cloudflare لأول مرة أو عند رغبتك بتدوير مفاتيح التشفير.</p>
+                <button class="sidebar-btn" style="color: var(--accent-carbs); border-color: var(--accent-carbs); font-size: 0.78rem; margin-bottom: 8px;" onclick="generateVapidKeysFromWorker()"><svg class="ico" aria-hidden="true"><use href="#ico-key"></use></svg> توليد مفاتيح VAPID جديدة</button>
+                <div id="vapidKeysOutput" style="display: none; background: var(--bg-card-solid); border: 1px solid var(--glass-border); border-radius: 12px; padding: 10px; font-size: 0.72rem; word-break: break-all; direction: ltr;"></div>
+              </div>
+            </details>
+          </div>
+
         </div>
       </div>
-
-      <!-- سطر تشخيص آخر إرسال + زر تجديد اشتراك هذا الجهاز -->
-      <div style="background: var(--bg-input); border: 1px solid var(--glass-border); border-radius: 12px; padding: 9px 11px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px;">
-        <div id="adminLastDeliveryBox" style="font-size: 0.74rem; color: var(--text-sub); line-height: 1.5; display: flex; align-items: flex-start; gap: 6px;">
-          <svg class="ico ico-sm" style="flex-shrink:0; margin-top:2px; color: var(--accent-protein);" aria-hidden="true"><use href="#ico-info"></use></svg>
-          <span id="adminLastDeliveryText">آخر حالة إرسال: لا يوجد إرسال مسجّل بعد</span>
-        </div>
-        <button type="button" id="adminRenewSubBtn" class="notif-template-btn" style="width: 100%; justify-content: center; border-color: var(--accent-primary); color: var(--accent-primary); padding: 8px 10px;" onclick="manualRenewThisDeviceSubscription()">
-          <svg class="ico ico-sm" aria-hidden="true"><use href="#ico-refresh"></use></svg> تجديد اشتراك هذا الجهاز
-        </button>
-        <div id="adminEventLogWrap" style="border-top: 1px dashed var(--glass-border); padding-top: 7px; margin-top: 2px;">
-          <div style="font-size: 0.72rem; font-weight: 800; color: var(--text-sub); margin-bottom: 4px;">الصندوق الأسود (آخر 5 أحداث للسيرفر):</div>
-          <div id="adminEventLogList" style="display: flex; flex-direction: column; gap: 4px; font-size: 0.7rem; line-height: 1.45; color: var(--text-sub);">لا توجد أحداث مسجّلة بعد</div>
-        </div>
-      </div>
-
-      <!-- قوالب سريعة -->
-      <label style="display:block; font-size: 0.78rem; color: var(--text-sub); font-weight: 800; margin-bottom: 6px;" class="ico-inline-hdr"><svg class="ico ico-sm" aria-hidden="true"><use href="#ico-zap"></use></svg> قوالب جاهزة بضغطة زر:</label>
-      <div class="notif-template-row">
-        <button type="button" class="notif-template-btn" onclick="applyNotifTemplate('breakfast')"><svg class="ico ico-sm" aria-hidden="true"><use href="#ico-utensils"></use></svg> فطور (09:30)</button>
-        <button type="button" class="notif-template-btn" onclick="applyNotifTemplate('lunch')"><svg class="ico ico-sm" aria-hidden="true"><use href="#ico-utensils"></use></svg> غداء (14:30)</button>
-        <button type="button" class="notif-template-btn" onclick="applyNotifTemplate('forgot')"><svg class="ico ico-sm" aria-hidden="true"><use href="#ico-bell"></use></svg> نسيت وجباتك (20:00)</button>
-        <button type="button" class="notif-template-btn" onclick="applyNotifTemplate('archive')"><svg class="ico ico-sm" aria-hidden="true"><use href="#ico-archive"></use></svg> ترحيل اليوم (22:00)</button>
-      </div>
-
-      <!-- نموذج إضافة / تعديل إشعار مجدول -->
-      <div style="background: var(--bg-input); border: 1px solid var(--glass-border); border-radius: 14px; padding: 12px; margin-bottom: 12px;">
-        <div style="font-size: 0.82rem; font-weight: 800; color: var(--accent-primary); margin-bottom: 8px;" id="schedFormTitle" class="ico-inline-hdr"><svg class="ico ico-sm" aria-hidden="true"><use href="#ico-plus"></use></svg> جدولة إشعار جديد</div>
-        <input type="hidden" id="editSchedId">
-        <input type="text" class="sidebar-input" id="schedTitleInput" placeholder="عنوان الإشعار (مثال: تذكير الوجبات)">
-        <input type="text" class="sidebar-input" id="schedBodyInput" placeholder="محتوى الإشعار (مثال: نسيت تسجّل وجباتك اليوم!)">
-        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
-          <label style="font-size: 0.76rem; color: var(--text-sub); font-weight: 700; white-space: nowrap;" class="ico-inline-hdr"><svg class="ico ico-sm" aria-hidden="true"><use href="#ico-clock"></use></svg> الوقت:</label>
-          <input type="time" class="sidebar-input" id="schedTimeInput" value="20:00" style="margin-bottom: 0;" dir="ltr">
-        </div>
-        <label style="display:block; font-size: 0.74rem; color: var(--text-sub); font-weight: 700; margin-bottom: 4px;" class="ico-inline-hdr"><svg class="ico ico-sm" aria-hidden="true"><use href="#ico-calendar"></use></svg> أيام التكرار (اتركها كلها غير محددة للتكرار يومياً):</label>
-        <div class="day-chip-row" id="schedDaysRow">
-          <button type="button" class="day-chip" data-day="0" onclick="toggleSchedDay(this)">ح</button>
-          <button type="button" class="day-chip" data-day="1" onclick="toggleSchedDay(this)">ن</button>
-          <button type="button" class="day-chip" data-day="2" onclick="toggleSchedDay(this)">ث</button>
-          <button type="button" class="day-chip" data-day="3" onclick="toggleSchedDay(this)">ر</button>
-          <button type="button" class="day-chip" data-day="4" onclick="toggleSchedDay(this)">خ</button>
-          <button type="button" class="day-chip" data-day="5" onclick="toggleSchedDay(this)">ج</button>
-          <button type="button" class="day-chip" data-day="6" onclick="toggleSchedDay(this)">س</button>
-        </div>
-        <label style="display: flex; align-items: center; gap: 8px; font-size: 0.78rem; color: var(--text-main); font-weight: 700; margin-bottom: 10px; cursor: pointer;">
-          <input type="checkbox" id="schedSkipLogged" style="width: 18px; height: 18px; accent-color: var(--accent-primary); -webkit-appearance: checkbox;">
-          <span class="ico-inline-hdr"><svg class="ico ico-sm" aria-hidden="true"><use href="#ico-sparkles"></use></svg> شرط ذكي: تخطّي من سجّل وجبة اليوم</span>
-        </label>
-        <div style="display: flex; gap: 6px;">
-          <button class="btn-main" style="flex: 1; padding: 10px; font-size: 0.82rem;" onclick="saveNotifSchedule()"><svg class="ico" aria-hidden="true"><use href="#ico-check"></use></svg> حفظ الإشعار في السيرفر</button>
-          <button class="sidebar-btn" id="cancelEditSchedBtn" style="display: none; width: auto; padding: 10px 12px; margin-bottom: 0;" onclick="resetSchedForm()">إلغاء</button>
-        </div>
-      </div>
-
-      <!-- قائمة الإشعارات المجدولة -->
-      <div style="font-size: 0.82rem; font-weight: 800; color: var(--text-sub); margin-bottom: 6px;" class="ico-inline-hdr"><svg class="ico ico-sm" aria-hidden="true"><use href="#ico-list"></use></svg> الإشعارات المجدولة حالياً:</div>
-      <div id="adminSchedulesList" style="max-height: 190px; overflow-y: auto; margin-bottom: 12px;"></div>
-
-      <!-- إرسال إشعار فوري -->
-      <div style="background: rgba(59, 130, 246, 0.08); border: 1px dashed var(--accent-protein); border-radius: 14px; padding: 12px; margin-bottom: 10px;">
-        <div style="font-size: 0.8rem; font-weight: 800; color: var(--accent-protein); margin-bottom: 6px;" class="ico-inline-hdr"><svg class="ico ico-sm" aria-hidden="true"><use href="#ico-send"></use></svg> إرسال إشعار فوري الآن لكل المشتركين:</div>
-        <input type="text" class="sidebar-input" id="instantTitleInput" placeholder="العنوان (مثال: تذكير سريع)">
-        <input type="text" class="sidebar-input" id="instantBodyInput" placeholder="نص الإشعار الفوري">
-        <label style="display: flex; align-items: center; gap: 8px; font-size: 0.76rem; color: var(--text-main); font-weight: 700; margin-bottom: 8px; cursor: pointer;">
-          <input type="checkbox" id="instantSkipLogged" style="width: 17px; height: 17px; accent-color: var(--accent-protein); -webkit-appearance: checkbox;">
-          <span>تخطّي من سجّل وجبة اليوم</span>
-        </label>
-        <button class="sidebar-btn" style="color: var(--accent-protein); border-color: var(--accent-protein); margin-bottom: 0;" onclick="sendInstantNotification()"><svg class="ico" aria-hidden="true"><use href="#ico-send"></use></svg> إرسال الآن</button>
-      </div>
-
-      <!-- أداة توليد مفاتيح VAPID لأول إعداد -->
-      <button class="sidebar-btn" style="color: var(--accent-carbs); border-color: var(--accent-carbs); font-size: 0.76rem;" onclick="generateVapidKeysFromWorker()"><svg class="ico" aria-hidden="true"><use href="#ico-key"></use></svg> توليد مفاتيح VAPID (للإعداد أول مرة فقط)</button>
-      <div id="vapidKeysOutput" style="display: none; background: var(--bg-input); border: 1px solid var(--glass-border); border-radius: 12px; padding: 10px; font-size: 0.72rem; word-break: break-all; direction: ltr;"></div>
     </div>
   </div>
 
@@ -4051,6 +4568,125 @@
       }
     }
 
+    // ==================== محوّلات الوقت 12 ساعة (ص/م) للعرض مع حفظ 24 ساعة للسيرفر (v18) ====================
+    function formatTime12Ar(hhmm) {
+      if (!hhmm || typeof hhmm !== 'string') return '--:--';
+      const m = hhmm.trim().match(/^(\d{1,2}):(\d{2})$/);
+      if (!m) return toEnglishDigits(hhmm);
+      const h24 = Number(m[1]);
+      const minStr = m[2];
+      if (!Number.isFinite(h24) || h24 < 0 || h24 > 23) return toEnglishDigits(hhmm);
+      const period = h24 >= 12 ? 'م' : 'ص';
+      const h12 = (h24 % 12 === 0) ? 12 : (h24 % 12);
+      return toEnglishDigits(`${h12}:${minStr} ${period}`);
+    }
+
+    function formatDateTime12Ar(dateTimeStr) {
+      if (!dateTimeStr || typeof dateTimeStr !== 'string') return '--:--';
+      const trimmed = dateTimeStr.trim();
+      const m = trimmed.match(/^(\d{4}-\d{2}-\d{2})\s+(\d{1,2}:\d{2})$/);
+      if (!m) return formatTime12Ar(trimmed);
+      return `${formatTime12Ar(m[2])} · ${toEnglishDigits(m[1])}`;
+    }
+
+    function parse24To12(hhmm) {
+      const m = String(hhmm || '20:00').trim().match(/^(\d{1,2}):(\d{2})$/);
+      let h24 = 20, min = 0;
+      if (m) {
+        h24 = Math.min(23, Math.max(0, Number(m[1])));
+        min = Math.min(59, Math.max(0, Number(m[2])));
+      }
+      const period = h24 >= 12 ? 'PM' : 'AM';
+      const hour12 = (h24 % 12 === 0) ? 12 : (h24 % 12);
+      return { hour12, minute: String(min).padStart(2, '0'), period };
+    }
+
+    function format12To24(hour12, minute, period) {
+      let h = Number(hour12);
+      if (!Number.isFinite(h) || h < 1 || h > 12) h = 12;
+      let m = Number(minute);
+      if (!Number.isFinite(m) || m < 0 || m > 59) m = 0;
+      const isPM = String(period).toUpperCase() === 'PM';
+      let h24 = h % 12;
+      if (isPM) h24 += 12;
+      return `${String(h24).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    function setSchedPeriod(period) {
+      const isPM = String(period).toUpperCase() === 'PM';
+      const amBtn = document.getElementById('schedPeriodAM');
+      const pmBtn = document.getElementById('schedPeriodPM');
+      if (amBtn) amBtn.classList.toggle('active', !isPM);
+      if (pmBtn) pmBtn.classList.toggle('active', isPM);
+    }
+
+    function setSchedTime24(hhmm) {
+      const parsed = parse24To12(hhmm);
+      const hEl = document.getElementById('schedHour12');
+      const mEl = document.getElementById('schedMin12');
+      if (hEl) hEl.value = String(parsed.hour12);
+      if (mEl) mEl.value = parsed.minute;
+      setSchedPeriod(parsed.period);
+    }
+
+    function getSchedTime24() {
+      const hEl = document.getElementById('schedHour12');
+      const mEl = document.getElementById('schedMin12');
+      const pmBtn = document.getElementById('schedPeriodPM');
+      const period = (pmBtn && pmBtn.classList.contains('active')) ? 'PM' : 'AM';
+      return format12To24(hEl ? hEl.value : 8, mEl ? mEl.value : '00', period);
+    }
+
+    function switchNotifControlTab(tabName) {
+      const isInstant = tabName === 'instant';
+      const btnSched = document.getElementById('ncrTabBtnSchedules');
+      const btnInst = document.getElementById('ncrTabBtnInstant');
+      const panelSched = document.getElementById('ncrPanelSchedules');
+      const panelInst = document.getElementById('ncrPanelInstant');
+      if (btnSched) { btnSched.classList.toggle('active', !isInstant); btnSched.setAttribute('aria-selected', String(!isInstant)); }
+      if (btnInst) { btnInst.classList.toggle('active', isInstant); btnInst.setAttribute('aria-selected', String(isInstant)); }
+      if (panelSched) panelSched.classList.toggle('active', !isInstant);
+      if (panelInst) panelInst.classList.toggle('active', isInstant);
+    }
+
+    function applyAdminStateData(data) {
+      if (!data) return;
+      if (Array.isArray(data.schedules)) {
+        adminSchedulesCache = data.schedules;
+      }
+      const subEl = document.getElementById('adminSubCount');
+      const timeEl = document.getElementById('adminServerTime');
+      if (subEl) subEl.textContent = toEnglishDigits(data.subscriberCount || 0);
+      if (timeEl) timeEl.textContent = formatDateTime12Ar(data.serverTime || '--:--');
+      renderAdminLastDelivery(data.lastDelivery);
+      renderAdminEventLog(data.eventLog);
+      renderAdminSchedules();
+    }
+
+    async function refreshNotifControlState(silent = false) {
+      const workerUrl = getPushWorkerUrl();
+      if (!workerUrl || !activeAdminSecret) return;
+      const btn = document.getElementById('ncrRefreshBtn');
+      if (btn) { btn.disabled = true; btn.classList.add('spinning'); }
+      try {
+        const res = await fetch(`${workerUrl}/api/admin/state`, {
+          method: 'GET',
+          headers: { 'X-Admin-Secret': activeAdminSecret }
+        });
+        if (!res.ok) {
+          if (!silent) showToast('تعذر تحديث حالة السيرفر', true);
+          return;
+        }
+        const data = await res.json();
+        applyAdminStateData(data);
+        if (!silent) showToast('تم تحديث حالة السيرفر');
+      } catch (e) {
+        if (!silent) showToast('تعذر الاتصال بالسيرفر حالياً', true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.classList.remove('spinning'); }
+      }
+    }
+
     function renderAdminLastDelivery(lastDelivery) {
       const el = document.getElementById('adminLastDeliveryText');
       if (!el) return;
@@ -4060,23 +4696,27 @@
       }
       const srcLabel = lastDelivery.source === 'scheduled' ? 'مجدول' : 'فوري';
       const statusLabel = lastDelivery.lastStatus > 0 ? `HTTP ${lastDelivery.lastStatus}` : (lastDelivery.sent === 0 && lastDelivery.skipped === 0 ? 'لا يوجد مشتركين' : '—');
+      const time12 = formatDateTime12Ar(lastDelivery.time);
       el.textContent = toEnglishDigits(
-        `آخر إرسال (${srcLabel}) ${lastDelivery.time}: نجح ${lastDelivery.sent || 0} | حُذف ${lastDelivery.removed || 0} | تخطّي ${lastDelivery.skipped || 0} (${statusLabel})`
+        `آخر إرسال (${srcLabel}) ${time12}: نجح ${lastDelivery.sent || 0} | حُذف ${lastDelivery.removed || 0} | تخطّي ${lastDelivery.skipped || 0} (${statusLabel})`
       );
     }
 
     function renderAdminEventLog(eventLog) {
       const box = document.getElementById('adminEventLogList');
+      const badge = document.getElementById('adminEventCountBadge');
       if (!box) return;
-      if (!Array.isArray(eventLog) || eventLog.length === 0) {
+      const items = Array.isArray(eventLog) ? eventLog.slice(0, 5) : [];
+      if (badge) badge.textContent = toEnglishDigits(items.length);
+      if (items.length === 0) {
         box.textContent = 'لا توجد أحداث مسجّلة بعد';
         return;
       }
-      box.innerHTML = eventLog.slice(0, 5).map(ev => {
+      box.innerHTML = items.map(ev => {
         const color = ev.type === 'err' ? 'var(--accent-fats)' : (ev.type === 'warn' ? '#d97706' : 'var(--accent-primary)');
-        const timeStr = toEnglishDigits(escapeHTML(ev.time || ''));
+        const timeStr = escapeHTML(formatDateTime12Ar(ev.time || ''));
         const msgStr = toEnglishDigits(escapeHTML(ev.msg || ''));
-        return `<div style="display:flex; gap:6px; align-items:flex-start;"><span style="color:${color}; font-weight:900;">•</span><span><b style="color:var(--text-main);" dir="ltr">${timeStr}</b> — ${msgStr}</span></div>`;
+        return `<div style="display:flex; gap:6px; align-items:flex-start;"><span style="color:${color}; font-weight:900;">•</span><span><b style="color:var(--text-main);">${timeStr}</b> — ${msgStr}</span></div>`;
       }).join('');
     }
 
@@ -4096,26 +4736,12 @@
           showToast('تعذر تجديد اشتراك هذا الجهاز — تأكد من الإنترنت', true);
           return;
         }
-        // تحديث عداد الأجهزة وحالة السيرفر فوراً
-        const workerUrl = getPushWorkerUrl();
-        if (workerUrl && activeAdminSecret) {
-          const res = await fetch(`${workerUrl}/api/admin/state`, {
-            method: 'GET',
-            headers: { 'X-Admin-Secret': activeAdminSecret }
-          });
-          if (res.ok) {
-            const data = await res.json();
-            document.getElementById('adminSubCount').textContent = toEnglishDigits(data.subscriberCount || 0);
-            document.getElementById('adminServerTime').textContent = toEnglishDigits(data.serverTime || '--:--');
-            renderAdminLastDelivery(data.lastDelivery);
-            renderAdminEventLog(data.eventLog);
-          }
-        }
+        await refreshNotifControlState(true);
         showToast('تم تجديد اشتراك هذا الجهاز بنجاح على السيرفر');
       } finally {
         if (btn) {
           btn.disabled = false;
-          btn.innerHTML = `${iconSvg("refresh")} تجديد اشتراك هذا الجهاز`;
+          btn.innerHTML = `${iconSvg("refresh", "ico-sm")} تجديد اشتراك هذا الجهاز`;
         }
       }
     }
@@ -4221,17 +4847,17 @@
           }
         }
         activeAdminSecret = secret;
-        adminSchedulesCache = Array.isArray(data.schedules) ? data.schedules : [];
-        document.getElementById('adminSubCount').textContent = toEnglishDigits(data.subscriberCount || 0);
-        document.getElementById('adminServerTime').textContent = toEnglishDigits(data.serverTime || '--:--');
-        renderAdminLastDelivery(data.lastDelivery);
-        renderAdminEventLog(data.eventLog);
         document.getElementById('vapidKeysOutput').style.display = 'none';
+        const acc = document.getElementById('adminBlackBoxAccordion');
+        if (acc) acc.open = false;
+        switchNotifControlTab('schedules');
         resetSchedForm();
-        renderAdminSchedules();
+        applyAdminStateData(data);
 
         closeNotifAdminAuthModal();
         document.getElementById('notifControlModal').classList.add('active');
+        const scrollBody = document.getElementById('ncrScrollBody');
+        if (scrollBody) scrollBody.scrollTop = 0;
         setModalScrollLock(true);
       } catch (e) {
         showToast(`تعذر الاتصال بـ Cloudflare: ${e.message}`, true);
@@ -4283,7 +4909,7 @@
       if (!t) return;
       document.getElementById('schedTitleInput').value = t.title;
       document.getElementById('schedBodyInput').value = t.body;
-      document.getElementById('schedTimeInput').value = t.time;
+      setSchedTime24(t.time);
       document.getElementById('schedSkipLogged').checked = t.skip;
       setSelectedSchedDays([]);
     }
@@ -4293,7 +4919,7 @@
       document.getElementById('schedFormTitle').innerHTML = `${iconSvg("plus", "ico-sm")} جدولة إشعار جديد`;
       document.getElementById('schedTitleInput').value = "";
       document.getElementById('schedBodyInput').value = "";
-      document.getElementById('schedTimeInput').value = "20:00";
+      setSchedTime24("20:00");
       document.getElementById('schedSkipLogged').checked = false;
       setSelectedSchedDays([]);
       document.getElementById('cancelEditSchedBtn').style.display = 'none';
@@ -4312,7 +4938,7 @@
     async function saveNotifSchedule() {
       const title = document.getElementById('schedTitleInput').value.trim();
       const body = document.getElementById('schedBodyInput').value.trim();
-      const time = document.getElementById('schedTimeInput').value;
+      const time = getSchedTime24();
       const days = getSelectedSchedDays();
       const skipIfLoggedToday = document.getElementById('schedSkipLogged').checked;
       const editId = document.getElementById('editSchedId').value;
@@ -4358,14 +4984,17 @@
     function editNotifSchedule(id) {
       const item = adminSchedulesCache.find(s => String(s.id) === String(id));
       if (!item) return;
+      switchNotifControlTab('schedules');
       document.getElementById('editSchedId').value = item.id;
       document.getElementById('schedFormTitle').innerHTML = `${iconSvg("edit", "ico-sm")} تعديل الإشعار المجدول`;
       document.getElementById('schedTitleInput').value = item.title;
       document.getElementById('schedBodyInput').value = item.body;
-      document.getElementById('schedTimeInput').value = item.time;
+      setSchedTime24(item.time);
       document.getElementById('schedSkipLogged').checked = Boolean(item.skipIfLoggedToday);
       setSelectedSchedDays(item.days || []);
       document.getElementById('cancelEditSchedBtn').style.display = 'inline-flex';
+      const formCard = document.getElementById('schedFormCard');
+      if (formCard) formCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     async function toggleNotifScheduleEnabled(id) {
@@ -4396,9 +5025,11 @@
 
     function renderAdminSchedules() {
       const list = document.getElementById('adminSchedulesList');
+      const countBadge = document.getElementById('ncrSchedCountBadge');
+      if (countBadge) countBadge.textContent = toEnglishDigits(adminSchedulesCache.length);
       if (!list) return;
       if (adminSchedulesCache.length === 0) {
-        list.innerHTML = `<p style="text-align:center; color: var(--text-sub); font-size: 0.78rem; padding: 12px 0;">لا توجد إشعارات مجدولة بعد.</p>`;
+        list.innerHTML = `<div class="ncr-card" style="text-align:center; color: var(--text-sub); font-size: 0.8rem; padding: 18px 12px;">لا توجد إشعارات مجدولة بعد. اختر قالباً جاهزاً أو أضف إشعاراً جديداً أعلاه.</div>`;
         return;
       }
       const dayNames = ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
@@ -4406,18 +5037,26 @@
         const daysTxt = (item.days && item.days.length > 0)
           ? item.days.map(d => dayNames[d]).join('، ')
           : 'يومياً';
-        const smartBadge = item.skipIfLoggedToday ? ' | ذكي' : '';
+        const smartChip = item.skipIfLoggedToday
+          ? `<span class="ncr-meta-chip smart">${iconSvg("sparkles", "ico-sm")} ذكي</span>`
+          : '';
+        const time12 = formatTime12Ar(item.time);
+        const safeId = escapeHTML(item.id);
         return `
-          <div class="notif-sched-card ${item.enabled ? '' : 'paused'}">
+          <div class="ncr-sched-card ${item.enabled ? '' : 'paused'}">
             <div style="min-width: 0; flex: 1;">
-              <div style="font-size: 0.84rem; font-weight: 800; color: var(--text-main);">${escapeHTML(item.title)}</div>
-              <div style="font-size: 0.72rem; color: var(--text-sub); margin-top: 2px;">${escapeHTML(item.body)}</div>
-              <div style="font-size: 0.68rem; color: var(--accent-primary); font-weight: 700; margin-top: 3px;">${iconSvg("clock", "ico-sm")} ${toEnglishDigits(escapeHTML(item.time))} | ${escapeHTML(daysTxt)}${smartBadge}</div>
+              <div style="font-size: 0.88rem; font-weight: 800; color: var(--text-main);">${escapeHTML(item.title)}</div>
+              <div style="font-size: 0.75rem; color: var(--text-sub); margin-top: 2px; line-height: 1.45;">${escapeHTML(item.body)}</div>
+              <div class="ncr-sched-meta">
+                <span class="ncr-time-chip">${iconSvg("clock", "ico-sm")} ${escapeHTML(time12)}</span>
+                <span class="ncr-meta-chip">${escapeHTML(daysTxt)}</span>
+                ${smartChip}
+              </div>
             </div>
-            <div style="display: flex; gap: 3px; flex-shrink: 0;">
-              <button class="btn-mini-action" onclick="toggleNotifScheduleEnabled('${escapeHTML(item.id)}')" title="${item.enabled ? 'إيقاف' : 'تشغيل'}"><span class="status-dot ${item.enabled ? 'on' : ''}"></span></button>
-              <button class="btn-mini-action" onclick="editNotifSchedule('${escapeHTML(item.id)}')" title="تعديل">${iconSvg("edit", "ico-sm")}</button>
-              <button class="btn-mini-action" onclick="deleteNotifSchedule('${escapeHTML(item.id)}')" title="حذف">${iconSvg("trash", "ico-sm")}</button>
+            <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+              <button type="button" class="ncr-switch ${item.enabled ? 'on' : ''}" role="switch" aria-checked="${item.enabled ? 'true' : 'false'}" aria-label="${item.enabled ? 'إيقاف الإشعار' : 'تشغيل الإشعار'}" onclick="toggleNotifScheduleEnabled('${safeId}')" title="${item.enabled ? 'إيقاف' : 'تشغيل'}"></button>
+              <button type="button" class="btn-mini-action" onclick="editNotifSchedule('${safeId}')" aria-label="تعديل الإشعار" title="تعديل">${iconSvg("edit", "ico-sm")}</button>
+              <button type="button" class="btn-mini-action" onclick="deleteNotifSchedule('${safeId}')" aria-label="حذف الإشعار" title="حذف">${iconSvg("trash", "ico-sm")}</button>
             </div>
           </div>
         `;
@@ -4432,6 +5071,8 @@
         showToast("يرجى كتابة العنوان والنص للإشعار الفوري", true);
         return;
       }
+      const btn = document.getElementById('sendInstantNotifBtn');
+      if (btn) { btn.disabled = true; btn.textContent = "جاري الإرسال..."; }
       try {
         const res = await fetch(`${getPushWorkerUrl()}/api/admin/send-now`, {
           method: 'POST',
@@ -4441,8 +5082,14 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "فشل الإرسال");
         showToast(`تم الإرسال لـ ${toEnglishDigits(data.sent || 0)} جهاز (تم تخطّي ${toEnglishDigits(data.skipped || 0)})`);
+        refreshNotifControlState(true);
       } catch (e) {
         showToast(e.message, true);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = `${iconSvg("send")} إرسال الآن`;
+        }
       }
     }
 
