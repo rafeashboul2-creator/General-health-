@@ -3924,6 +3924,7 @@
         });
         if (!subRes.ok) throw new Error("فشل تسجيل الجهاز");
         storageSet('health_push_enabled', '1');
+        _lastPushCheckTs = Date.now();
         savePushMetaForSW(deviceId, workerUrl);
         updateUserPushUI();
         showToast("تم تفعيل الإشعارات بنجاح — ستصلك التذكيرات حتى والتطبيق مغلق");
@@ -3932,21 +3933,41 @@
       }
     }
 
-    // حفظ معرّف الجهاز ورابط السيرفر في Cache Storage ليقرأه sw.js عند تجديد المفتاح بالخلفية
+    // حفظ معرّف الجهاز ورابط السيرفر في IndexedDB (لا يُمسح مع كاش كروم) + Cache Storage احتياطياً
     async function savePushMetaForSW(deviceId, workerUrl) {
-      if (!('caches' in window)) return;
-      try {
-        const cache = await caches.open('health-push-meta');
-        await cache.put('/__push_meta__', new Response(JSON.stringify({ deviceId, workerUrl }), {
-          headers: { 'Content-Type': 'application/json' }
-        }));
-      } catch (e) {}
+      const meta = { deviceId, workerUrl };
+      if ('indexedDB' in window) {
+        try {
+          const req = indexedDB.open('health-push-meta-db', 1);
+          req.onupgradeneeded = () => {
+            if (!req.result.objectStoreNames.contains('meta')) {
+              req.result.createObjectStore('meta');
+            }
+          };
+          req.onsuccess = () => {
+            try {
+              const tx = req.result.transaction('meta', 'readwrite');
+              tx.objectStore('meta').put(meta, 'push_meta');
+            } catch (e) {}
+          };
+        } catch (e) {}
+      }
+      if ('caches' in window) {
+        try {
+          const cache = await caches.open('health-push-meta');
+          await cache.put('/__push_meta__', new Response(JSON.stringify(meta), {
+            headers: { 'Content-Type': 'application/json' }
+          }));
+        } catch (e) {}
+      }
     }
 
     let _lastPushCheckTs = 0;
+    let _isSyncingPush = false;
 
-    // فحص ذاتي ذكي للاشتراك (قراءة مجانية أولاً، ولا يكتب على KV إلا إذا اختفى الجهاز أو تغيّر المفتاح)
+    // فحص ذاتي ذكي وآمن للاشتراك (مع قفل منع التزامن وعدم إلغاء الاشتراك الحي أبداً)
     async function syncPushSubscriptionOnLoad(forceRenew = false) {
+      if (_isSyncingPush) return false;
       if (!forceRenew && storageGet('health_push_enabled') !== '1') return false;
       const workerUrl = getPushWorkerUrl();
       if (!workerUrl) return false;
@@ -3960,16 +3981,19 @@
       if (Notification.permission !== 'granted') return false;
 
       const nowTs = Date.now();
-      if (!forceRenew && (nowTs - _lastPushCheckTs) < 120000) return false;
+      // تهدئة 10 دقائق بعد آخر فحص/تجديد ناجح لتجنب تأخر كاش Cloudflare KV
+      if (!forceRenew && (nowTs - _lastPushCheckTs) < 600000) return false;
 
+      _isSyncingPush = true;
       const deviceId = getOrCreateDeviceId();
       savePushMetaForSW(deviceId, workerUrl);
 
       try {
         const reg = await navigator.serviceWorker.ready;
         let sub = await reg.pushManager.getSubscription();
+        let serverRegistered = false;
 
-        // إذا لم يكن تجديداً قسرياً وهناك اشتراك محلي، افحص أولاً هل السيرفر ما زال يحتفظ به (قراءة KV مجانية)
+        // فحص قراءة مجاني على KV إذا لم يكن تجديداً يدوياً قسرياً
         if (!forceRenew && sub && sub.endpoint) {
           try {
             const chkRes = await fetch(`${workerUrl}/api/sub-check`, {
@@ -3977,30 +4001,36 @@
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ deviceId, endpoint: sub.endpoint })
             });
-            if (chkRes.ok) {
-              const chk = await chkRes.json();
-              if (chk.registered && chk.endpointMatch) {
-                _lastPushCheckTs = Date.now();
-                return true; // الجهاز مسجّل ومطابق — صفر كتابات KV!
-              }
+            if (!chkRes.ok) return false; // خطأ مؤقت بالشبكة/السيرفر -> لا نلغي الاشتراك!
+            const chk = await chkRes.json();
+            if (chk.registered && chk.endpointMatch) {
+              _lastPushCheckTs = Date.now();
+              return true; // مسجّل ومطابق — صفر كتابات KV!
             }
+            serverRegistered = Boolean(chk.registered);
           } catch (e) {
             return false; // لا يوجد إنترنت حالياً
           }
         }
 
-        // الجهاز غير موجود على السيرفر أو تم طلب تجديد قسري -> نعمل اشتراك جديد نظيف
-        if (sub) {
-          try { await sub.unsubscribe(); } catch (e) {}
-        }
-        const keyRes = await fetch(`${workerUrl}/api/public-key`);
-        const keyData = await keyRes.json();
-        if (!keyRes.ok || !keyData.publicKey) return false;
+        // متى فقط نلغي الاشتراك القديم وننشئ جديد؟
+        // 1) طلب يدوي صريح (forceRenew)، أو
+        // 2) السيرفر حذف الجهاز نهائياً (serverRegistered === false بعد 410)
+        // أما لو الجهاز مسجّل بـ endpoint مختلف فقط -> نعيد إرسال نفس sub الحي بدون unsubscribe!
+        const mustRecreate = Boolean(forceRenew || !sub || !serverRegistered);
+        if (mustRecreate) {
+          if (sub) {
+            try { await sub.unsubscribe(); } catch (e) {}
+          }
+          const keyRes = await fetch(`${workerUrl}/api/public-key`);
+          const keyData = await keyRes.json();
+          if (!keyRes.ok || !keyData.publicKey) return false;
 
-        sub = await reg.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(keyData.publicKey)
-        });
+          sub = await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(keyData.publicKey)
+          });
+        }
 
         const subRes = await fetch(`${workerUrl}/api/subscribe`, {
           method: 'POST',
@@ -4016,6 +4046,8 @@
         return false;
       } catch (e) {
         return false;
+      } finally {
+        _isSyncingPush = false;
       }
     }
 

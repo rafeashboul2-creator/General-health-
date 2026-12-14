@@ -1,6 +1,6 @@
-// ==================== Service Worker v16 - المساعد الصحي الذكي ====================
+// ==================== Service Worker v17 - المساعد الصحي الذكي ====================
 // ارفع رقم الإصدار (v12 -> v13 -> ...) كلما عدّلت ملفات التطبيق على GitHub لتحديث الكاش تلقائياً
-const CACHE_NAME = 'health-app-v16';
+const CACHE_NAME = 'health-app-v17';
 const PUSH_META_CACHE = 'health-push-meta';
 const PUSH_META_KEY = '/__push_meta__';
 const DEFAULT_WORKER_URL = 'https://steep-field-be68health-push.rafea-shboul2.workers.dev';
@@ -136,7 +136,31 @@ function urlBase64ToUint8ArraySW(base64String) {
   return outputArray;
 }
 
+function readPushMetaFromIDB() {
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open('health-push-meta-db', 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains('meta')) {
+          req.result.createObjectStore('meta');
+        }
+      };
+      req.onsuccess = () => {
+        try {
+          const tx = req.result.transaction('meta', 'readonly');
+          const getReq = tx.objectStore('meta').get('push_meta');
+          getReq.onsuccess = () => resolve(getReq.result || null);
+          getReq.onerror = () => resolve(null);
+        } catch (e) { resolve(null); }
+      };
+      req.onerror = () => resolve(null);
+    } catch (e) { resolve(null); }
+  });
+}
+
 async function readPushMeta() {
+  const fromIdb = await readPushMetaFromIDB();
+  if (fromIdb && fromIdb.deviceId) return fromIdb;
   try {
     const cache = await caches.open(PUSH_META_CACHE);
     const res = await cache.match(PUSH_META_KEY);
