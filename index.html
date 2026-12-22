@@ -2301,6 +2301,14 @@
       }
     }
 
+    async function safeReadResponseJSON(response) {
+      try {
+        return await response.json();
+      } catch (e) {
+        return null;
+      }
+    }
+
     function toEnglishDigits(str) {
       if (str === null || str === undefined) return '';
       return String(str).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
@@ -2753,6 +2761,7 @@
 
     document.addEventListener('touchend', function(e) {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      if (document.querySelector('.day-modal.active, .camera-modal.active')) return;
       const diffX = e.changedTouches[0].screenX - touchStartX;
       const diffY = e.changedTouches[0].screenY - touchStartY;
       if (Math.abs(diffX) > Math.abs(diffY)) {
@@ -3520,12 +3529,19 @@
           if (!ok) return;
 
           saveMonthlyLog(parsed.monthlyLog);
-          if (parsed.goal) storageSet('health_app_goal', Number(parsed.goal) || CONFIG.DEFAULT_GOAL);
-          if (parsed.waterGoal) storageSet('health_water_goal', Number(parsed.waterGoal) || CONFIG.DEFAULT_WATER_GOAL);
-          if (parsed.todayKey && Array.isArray(parsed.todayMeals)) {
+          const importedGoal = Number(parsed.goal);
+          if (importedGoal >= 500 && importedGoal <= 10000) {
+            storageSet('health_app_goal', importedGoal);
+          }
+          const importedWaterGoal = Number(parsed.waterGoal);
+          if (importedWaterGoal >= 1 && importedWaterGoal <= 30) {
+            storageSet('health_water_goal', importedWaterGoal);
+          }
+          if (typeof parsed.todayKey === 'string' && /^health_meals_\d{4}-\d{2}-\d{2}$/.test(parsed.todayKey) && Array.isArray(parsed.todayMeals)) {
             storageSet(parsed.todayKey, JSON.stringify(parsed.todayMeals));
           }
 
+          checkAndAutoArchivePastDays();
           renderDailySummaryAndHistory();
           renderMonthlyGrid();
           updateWaterUI();
@@ -3886,9 +3902,9 @@
               generationConfig: { responseMimeType: "application/json" }
             })
           });
-          const data = await response.json();
-          if (response.ok && data.candidates && data.candidates[0]) {
-            const rawText = data.candidates[0].content.parts[0].text;
+          const data = await safeReadResponseJSON(response);
+          const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (response.ok && rawText) {
             const jsonMatch = rawText.match(/\{[\s\S]*\}/);
             const parsedData = JSON.parse(jsonMatch ? jsonMatch[0] : rawText);
             currentAnalyzedMeal = parsedData;
@@ -3896,10 +3912,12 @@
             setScanningUIState(false);
             return;
           } else {
-            lastErrorMessage = data.error?.message || "استجابة غير صالحة من الخادم";
+            lastErrorMessage = data?.error?.message || `استجابة غير صالحة من الخادم (HTTP ${response.status})`;
           }
         } catch (e) {
-          lastErrorMessage = e.message;
+          lastErrorMessage = (e instanceof SyntaxError)
+            ? "استجابة غير مفهومة من خادم الذكاء الاصطناعي"
+            : (e.message || "تعذر الاتصال بالخادم");
         }
       }
 
@@ -3987,9 +4005,12 @@
     function saveManualMeal() {
       const name = document.getElementById('manualMealName').value.trim();
       const cals = Number(toEnglishDigits(document.getElementById('manualMealCals').value));
-      const protein = Number(toEnglishDigits(document.getElementById('manualMealProtein').value)) || 0;
-      const carbs = Number(toEnglishDigits(document.getElementById('manualMealCarbs').value)) || 0;
-      const fats = Number(toEnglishDigits(document.getElementById('manualMealFats').value)) || 0;
+      const proteinRaw = toEnglishDigits(document.getElementById('manualMealProtein').value).trim();
+      const carbsRaw = toEnglishDigits(document.getElementById('manualMealCarbs').value).trim();
+      const fatsRaw = toEnglishDigits(document.getElementById('manualMealFats').value).trim();
+      const protein = proteinRaw === '' ? 0 : Number(proteinRaw);
+      const carbs = carbsRaw === '' ? 0 : Number(carbsRaw);
+      const fats = fatsRaw === '' ? 0 : Number(fatsRaw);
       const targetDateStr = document.getElementById('manualTargetDateStr').value;
 
       if (!name) {
@@ -3998,6 +4019,10 @@
       }
       if (isNaN(cals) || cals < 0) {
         showToast("يرجى إدخال رقم سعرات صحيح", true);
+        return;
+      }
+      if (isNaN(protein) || protein < 0 || isNaN(carbs) || carbs < 0 || isNaN(fats) || fats < 0) {
+        showToast("يرجى إدخال قيم صحيحة غير سالبة للبروتين والكارب والدهون", true);
         return;
       }
 
@@ -4011,7 +4036,11 @@
         time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
       };
 
-      if (targetDateStr) {
+      const todayStr = getLocalDateStr();
+      const hasArchivedToday = targetDateStr === todayStr && getMonthlyLog().some(d => d.date === todayStr && d.meals && d.meals.length > 0);
+      const saveToArchive = Boolean(targetDateStr) && (targetDateStr !== todayStr || hasArchivedToday);
+
+      if (saveToArchive) {
         const monthlyLog = getMonthlyLog();
         const goal = getStoredCalorieGoal();
         const dayIndex = monthlyLog.findIndex(d => d.date === targetDateStr);
@@ -4034,6 +4063,7 @@
           saveMonthlyLog(monthlyLog);
           openDayDetailModal(newDay, parseDayNumberFromDateStr(targetDateStr), targetDateStr);
         }
+        if (targetDateStr === todayStr) pingMealLoggedToday();
         renderMonthlyGrid();
         showToast(`تمت إضافة الوجبة ليوم ${toEnglishDigits(targetDateStr)}`);
       } else {
@@ -4043,6 +4073,9 @@
         storageSet(key, JSON.stringify(meals));
         renderDailySummaryAndHistory();
         renderMonthlyGrid();
+        if (targetDateStr === todayStr && document.getElementById('dayModal')?.classList.contains('active')) {
+          openDayDetailModal(null, parseDayNumberFromDateStr(todayStr), todayStr, true);
+        }
         pingMealLoggedToday();
         showToast("تمت إضافة الوجبة يدوياً");
       }
@@ -4071,10 +4104,19 @@
       const mealId = Number(document.getElementById('editMealId').value);
       const dateStr = document.getElementById('editMealDateStr').value;
       const updatedName = document.getElementById('editMealName').value.trim() || "وجبة";
-      const updatedCals = Number(toEnglishDigits(document.getElementById('editMealCals').value)) || 0;
-      const updatedProtein = Number(toEnglishDigits(document.getElementById('editMealProtein').value)) || 0;
-      const updatedCarbs = Number(toEnglishDigits(document.getElementById('editMealCarbs').value)) || 0;
-      const updatedFats = Number(toEnglishDigits(document.getElementById('editMealFats').value)) || 0;
+      const calsRaw = toEnglishDigits(document.getElementById('editMealCals').value).trim();
+      const proteinRaw = toEnglishDigits(document.getElementById('editMealProtein').value).trim();
+      const carbsRaw = toEnglishDigits(document.getElementById('editMealCarbs').value).trim();
+      const fatsRaw = toEnglishDigits(document.getElementById('editMealFats').value).trim();
+      const updatedCals = calsRaw === '' ? 0 : Number(calsRaw);
+      const updatedProtein = proteinRaw === '' ? 0 : Number(proteinRaw);
+      const updatedCarbs = carbsRaw === '' ? 0 : Number(carbsRaw);
+      const updatedFats = fatsRaw === '' ? 0 : Number(fatsRaw);
+
+      if (isNaN(updatedCals) || updatedCals < 0 || isNaN(updatedProtein) || updatedProtein < 0 || isNaN(updatedCarbs) || updatedCarbs < 0 || isNaN(updatedFats) || updatedFats < 0) {
+        showToast("يرجى إدخال أرقام صحيحة غير سالبة للسعرات والعناصر الغذائية", true);
+        return;
+      }
 
       if (dateStr) {
         const monthlyLog = getMonthlyLog();
@@ -4271,6 +4313,7 @@
 
           let startItemX = 0;
           item.addEventListener('touchstart', function(e) {
+            e.stopPropagation();
             startItemX = e.touches[0].clientX;
             item.style.transition = 'none';
           }, { passive: true });
@@ -4282,6 +4325,7 @@
             }
           }, { passive: true });
           item.addEventListener('touchend', function(e) {
+            e.stopPropagation();
             const diff = e.changedTouches[0].clientX - startItemX;
             item.style.transition = 'transform 0.2s ease';
             if (diff < -50) {
@@ -4421,9 +4465,9 @@
           return;
         }
         const keyRes = await fetch(`${workerUrl}/api/public-key`);
-        const keyData = await keyRes.json();
-        if (!keyRes.ok || !keyData.publicKey) {
-          showToast(keyData.error || "تعذر جلب مفتاح الإشعارات من السيرفر", true);
+        const keyData = await safeReadResponseJSON(keyRes);
+        if (!keyRes.ok || !keyData || !keyData.publicKey) {
+          showToast((keyData && keyData.error) || "تعذر جلب مفتاح الإشعارات من السيرفر", true);
           return;
         }
         const reg = await navigator.serviceWorker.ready;
@@ -4519,7 +4563,8 @@
               body: JSON.stringify({ deviceId, endpoint: sub.endpoint })
             });
             if (!chkRes.ok) return false; // خطأ مؤقت بالشبكة/السيرفر -> لا نلغي الاشتراك!
-            const chk = await chkRes.json();
+            const chk = await safeReadResponseJSON(chkRes);
+            if (!chk) return false;
             if (chk.registered && chk.endpointMatch) {
               _lastPushCheckTs = Date.now();
               return true; // مسجّل ومطابق — صفر كتابات KV!
@@ -4540,8 +4585,8 @@
             try { await sub.unsubscribe(); } catch (e) {}
           }
           const keyRes = await fetch(`${workerUrl}/api/public-key`);
-          const keyData = await keyRes.json();
-          if (!keyRes.ok || !keyData.publicKey) return false;
+          const keyData = await safeReadResponseJSON(keyRes);
+          if (!keyRes.ok || !keyData || !keyData.publicKey) return false;
 
           sub = await reg.pushManager.subscribe({
             userVisibleOnly: true,
@@ -4677,7 +4722,11 @@
           if (!silent) showToast('تعذر تحديث حالة السيرفر', true);
           return;
         }
-        const data = await res.json();
+        const data = await safeReadResponseJSON(res);
+        if (!data) {
+          if (!silent) showToast('استجابة غير صالحة من السيرفر', true);
+          return;
+        }
         applyAdminStateData(data);
         if (!silent) showToast('تم تحديث حالة السيرفر');
       } catch (e) {
@@ -4821,7 +4870,7 @@
           method: 'GET',
           headers: { 'X-Admin-Secret': secret }
         });
-        const data = await res.json();
+        const data = await safeReadResponseJSON(res);
         if (res.status === 401) {
           if (isAutoLogin) {
             storageRemove('health_push_admin_secret');
@@ -4832,8 +4881,8 @@
           showToast("كلمة سر غرفة التحكم غير صحيحة", true);
           return;
         }
-        if (!res.ok) {
-          showToast(data.error || "تعذر الاتصال بالسيرفر", true);
+        if (!res.ok || !data) {
+          showToast((data && data.error) || "تعذر الاتصال بالسيرفر (استجابة غير صالحة)", true);
           return;
         }
 
@@ -4948,6 +4997,7 @@
         return;
       }
 
+      const prevSchedules = adminSchedulesCache.map(s => ({ ...s, days: Array.isArray(s.days) ? [...s.days] : [] }));
       if (editId) {
         const idx = adminSchedulesCache.findIndex(s => String(s.id) === String(editId));
         if (idx !== -1) {
@@ -4977,6 +5027,8 @@
         resetSchedForm();
         showToast("تم حفظ الجدول في Cloudflare بنجاح");
       } catch (e) {
+        adminSchedulesCache = prevSchedules;
+        renderAdminSchedules();
         showToast(e.message, true);
       }
     }
@@ -5013,12 +5065,15 @@
     async function deleteNotifSchedule(id) {
       const ok = await askConfirm("حذف إشعار مجدول", "هل أنت متأكد من حذف هذا الإشعار من الجدول؟", "حذف", true);
       if (!ok) return;
+      const prevSchedules = adminSchedulesCache.map(s => ({ ...s, days: Array.isArray(s.days) ? [...s.days] : [] }));
       adminSchedulesCache = adminSchedulesCache.filter(s => String(s.id) !== String(id));
       try {
         await syncSchedulesToWorker();
         renderAdminSchedules();
         showToast("تم حذف الإشعار");
       } catch (e) {
+        adminSchedulesCache = prevSchedules;
+        renderAdminSchedules();
         showToast(e.message, true);
       }
     }
@@ -5079,8 +5134,8 @@
           headers: { 'Content-Type': 'application/json', 'X-Admin-Secret': activeAdminSecret },
           body: JSON.stringify({ title, body, skipIfLoggedToday })
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "فشل الإرسال");
+        const data = await safeReadResponseJSON(res);
+        if (!res.ok || !data) throw new Error((data && data.error) || "فشل الإرسال — استجابة غير صالحة من السيرفر");
         showToast(`تم الإرسال لـ ${toEnglishDigits(data.sent || 0)} جهاز (تم تخطّي ${toEnglishDigits(data.skipped || 0)})`);
         refreshNotifControlState(true);
       } catch (e) {
@@ -5099,8 +5154,8 @@
           method: 'POST',
           headers: { 'X-Admin-Secret': activeAdminSecret }
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "تعذر توليد المفاتيح");
+        const data = await safeReadResponseJSON(res);
+        if (!res.ok || !data || !data.VAPID_PUBLIC_KEY) throw new Error((data && data.error) || "تعذر توليد المفاتيح — استجابة غير صالحة من السيرفر");
         const box = document.getElementById('vapidKeysOutput');
         box.style.display = 'block';
         box.innerHTML = `
