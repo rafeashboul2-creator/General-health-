@@ -3610,6 +3610,7 @@
       document.getElementById('sidebarOverlay').style.display = 'block';
       renderTrashList();
       renderMonthlyGrid();
+      updateUserPushUI();
       setModalScrollLock(true);
     }
 
@@ -4410,19 +4411,55 @@
       return output;
     }
 
+    function getLastPushCheckTs() {
+      const savedTs = Number(storageGet('health_push_last_sync_ts')) || 0;
+      return Math.max(_lastPushCheckTs, savedTs);
+    }
+
+    function markPushSyncedNow() {
+      _lastPushCheckTs = Date.now();
+      storageSet('health_push_last_sync_ts', String(_lastPushCheckTs));
+    }
+
     async function updateUserPushUI() {
       const btn = document.getElementById('userPushToggleBtn');
       if (!btn) return;
       const isSubscribed = storageGet('health_push_enabled') === '1';
-      if (isSubscribed) {
-        btn.innerHTML = `${iconSvg("bell")} الإشعارات مفعّلة (اضغط للإيقاف)`;
-        btn.style.color = "var(--accent-primary)";
-        btn.style.borderColor = "var(--accent-primary)";
-      } else {
+      if (!isSubscribed) {
         btn.innerHTML = `${iconSvg("bell")} تفعيل الإشعارات والتذكيرات`;
         btn.style.color = "var(--accent-protein)";
         btn.style.borderColor = "var(--accent-protein)";
+        return;
       }
+
+      if ('Notification' in window && Notification.permission === 'denied') {
+        btn.innerHTML = `${iconSvg("bell-off")} الإشعارات محظورة (اسمح لها من المتصفح)`;
+        btn.style.color = "var(--accent-fats)";
+        btn.style.borderColor = "var(--accent-fats)";
+        return;
+      }
+
+      let hasLiveSub = true;
+      if ('serviceWorker' in navigator && 'PushManager' in window) {
+        try {
+          const reg = await navigator.serviceWorker.getRegistration();
+          if (reg && reg.pushManager) {
+            const sub = await reg.pushManager.getSubscription();
+            hasLiveSub = Boolean(sub);
+          }
+        } catch (e) {}
+      }
+
+      if (!hasLiveSub || ('Notification' in window && Notification.permission !== 'granted')) {
+        btn.innerHTML = `${iconSvg("bell")} الإشعارات بحاجة لإعادة تفعيل (اضغط هنا)`;
+        btn.style.color = "var(--accent-carbs)";
+        btn.style.borderColor = "var(--accent-carbs)";
+        return;
+      }
+
+      btn.innerHTML = `${iconSvg("bell")} الإشعارات مفعّلة (اضغط للإيقاف)`;
+      btn.style.color = "var(--accent-primary)";
+      btn.style.borderColor = "var(--accent-primary)";
     }
 
     async function toggleUserPushNotifications() {
@@ -4439,7 +4476,18 @@
       const isCurrentlyOn = storageGet('health_push_enabled') === '1';
       const deviceId = getOrCreateDeviceId();
 
-      if (isCurrentlyOn) {
+      let shouldUnsubscribe = false;
+      if (isCurrentlyOn && Notification.permission === 'granted') {
+        try {
+          const reg = await navigator.serviceWorker.ready;
+          const existingSub = await reg.pushManager.getSubscription();
+          shouldUnsubscribe = Boolean(existingSub);
+        } catch (e) {
+          shouldUnsubscribe = true;
+        }
+      }
+
+      if (shouldUnsubscribe) {
         try {
           const reg = await navigator.serviceWorker.ready;
           const sub = await reg.pushManager.getSubscription();
@@ -4450,6 +4498,8 @@
             body: JSON.stringify({ deviceId })
           }).catch(() => {});
           storageRemove('health_push_enabled');
+          storageRemove('health_push_last_sync_ts');
+          _lastPushCheckTs = 0;
           updateUserPushUI();
           showToast("تم إيقاف الإشعارات على هذا الجهاز");
         } catch (e) {
@@ -4462,6 +4512,7 @@
         const perm = await Notification.requestPermission();
         if (perm !== 'granted') {
           showToast("تم رفض إذن الإشعارات من المتصفح", true);
+          updateUserPushUI();
           return;
         }
         const keyRes = await fetch(`${workerUrl}/api/public-key`);
@@ -4485,7 +4536,7 @@
         });
         if (!subRes.ok) throw new Error("فشل تسجيل الجهاز");
         storageSet('health_push_enabled', '1');
-        _lastPushCheckTs = Date.now();
+        markPushSyncedNow();
         savePushMetaForSW(deviceId, workerUrl);
         updateUserPushUI();
         showToast("تم تفعيل الإشعارات بنجاح — ستصلك التذكيرات حتى والتطبيق مغلق");
@@ -4506,10 +4557,16 @@
             }
           };
           req.onsuccess = () => {
+            const db = req.result;
             try {
-              const tx = req.result.transaction('meta', 'readwrite');
+              const tx = db.transaction('meta', 'readwrite');
               tx.objectStore('meta').put(meta, 'push_meta');
-            } catch (e) {}
+              tx.oncomplete = () => { try { db.close(); } catch (e) {} };
+              tx.onerror = () => { try { db.close(); } catch (e) {} };
+              tx.onabort = () => { try { db.close(); } catch (e) {} };
+            } catch (e) {
+              try { db.close(); } catch (err) {}
+            }
           };
         } catch (e) {}
       }
@@ -4526,7 +4583,7 @@
     let _lastPushCheckTs = 0;
     let _isSyncingPush = false;
 
-    // فحص ذاتي ذكي وآمن للاشتراك (مع قفل منع التزامن وعدم إلغاء الاشتراك الحي أبداً)
+    // فحص ذاتي ذكي وآمن للاشتراك (مع قفل مشترك بين التبويبات وتهدئة محفوظة لتجنب سباق كاش KV)
     async function syncPushSubscriptionOnLoad(forceRenew = false) {
       if (_isSyncingPush) return false;
       if (!forceRenew && storageGet('health_push_enabled') !== '1') return false;
@@ -4536,16 +4593,21 @@
 
       if (Notification.permission === 'denied') {
         storageRemove('health_push_enabled');
+        storageRemove('health_push_last_sync_ts');
         updateUserPushUI();
         return false;
       }
       if (Notification.permission !== 'granted') return false;
 
       const nowTs = Date.now();
-      // تهدئة 10 دقائق بعد آخر فحص/تجديد ناجح لتجنب تأخر كاش Cloudflare KV
-      if (!forceRenew && (nowTs - _lastPushCheckTs) < 600000) return false;
+      // قفل مشترك بين التبويبات (25 ثانية) لمنع تعارض WebAPK مع تبويب Chrome
+      const lockTs = Number(storageGet('health_push_sync_lock_ts')) || 0;
+      if (!forceRenew && (nowTs - lockTs) < 25000) return false;
+      // تهدئة 10 دقائق محفوظة في localStorage بعد آخر فحص/تجديد ناجح لتجنب تأخر كاش Cloudflare KV
+      if (!forceRenew && (nowTs - getLastPushCheckTs()) < 600000) return false;
 
       _isSyncingPush = true;
+      storageSet('health_push_sync_lock_ts', String(nowTs));
       const deviceId = getOrCreateDeviceId();
       savePushMetaForSW(deviceId, workerUrl);
 
@@ -4566,7 +4628,7 @@
             const chk = await safeReadResponseJSON(chkRes);
             if (!chk) return false;
             if (chk.registered && chk.endpointMatch) {
-              _lastPushCheckTs = Date.now();
+              markPushSyncedNow();
               return true; // مسجّل ومطابق — صفر كتابات KV!
             }
             serverRegistered = Boolean(chk.registered);
@@ -4577,16 +4639,18 @@
 
         // متى فقط نلغي الاشتراك القديم وننشئ جديد؟
         // 1) طلب يدوي صريح (forceRenew)، أو
-        // 2) السيرفر حذف الجهاز نهائياً (serverRegistered === false بعد 410)
-        // أما لو الجهاز مسجّل بـ endpoint مختلف فقط -> نعيد إرسال نفس sub الحي بدون unsubscribe!
+        // 2) لا يوجد اشتراك محلي في المتصفح (!sub)، أو
+        // 3) السيرفر حذف الجهاز نهائياً (serverRegistered === false بعد 410)
+        // مهم: نجلب المفتاح العام أولاً قبل إلغاء الاشتراك القديم حتى لا نقتل اشتراكاً حياً عند انقطاع النت
         const mustRecreate = Boolean(forceRenew || !sub || !serverRegistered);
         if (mustRecreate) {
-          if (sub) {
-            try { await sub.unsubscribe(); } catch (e) {}
-          }
           const keyRes = await fetch(`${workerUrl}/api/public-key`);
           const keyData = await safeReadResponseJSON(keyRes);
           if (!keyRes.ok || !keyData || !keyData.publicKey) return false;
+
+          if (sub) {
+            try { await sub.unsubscribe(); } catch (e) {}
+          }
 
           sub = await reg.pushManager.subscribe({
             userVisibleOnly: true,
@@ -4600,7 +4664,7 @@
           body: JSON.stringify({ deviceId, subscription: sub.toJSON() })
         });
         if (subRes.ok) {
-          _lastPushCheckTs = Date.now();
+          markPushSyncedNow();
           storageSet('health_push_enabled', '1');
           updateUserPushUI();
           return true;
@@ -4609,6 +4673,7 @@
       } catch (e) {
         return false;
       } finally {
+        storageRemove('health_push_sync_lock_ts');
         _isSyncingPush = false;
       }
     }

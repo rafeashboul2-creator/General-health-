@@ -1,6 +1,6 @@
-// ==================== Service Worker v19 - المساعد الصحي الذكي ====================
+// ==================== Service Worker v20 - المساعد الصحي الذكي ====================
 // ارفع رقم الإصدار (v12 -> v13 -> ...) كلما عدّلت ملفات التطبيق على GitHub لتحديث الكاش تلقائياً
-const CACHE_NAME = 'health-app-v19';
+const CACHE_NAME = 'health-app-v20';
 const PUSH_META_CACHE = 'health-push-meta';
 const PUSH_META_KEY = '/__push_meta__';
 const DEFAULT_WORKER_URL = 'https://steep-field-be68health-push.rafea-shboul2.workers.dev';
@@ -25,7 +25,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME && key !== PUSH_META_CACHE)
+          .filter((key) => key.startsWith('health-app-') && key !== CACHE_NAME)
           .map((oldKey) => caches.delete(oldKey))
       )
     ).then(() => self.clients.claim())
@@ -146,12 +146,23 @@ function readPushMetaFromIDB() {
         }
       };
       req.onsuccess = () => {
+        const db = req.result;
         try {
-          const tx = req.result.transaction('meta', 'readonly');
+          const tx = db.transaction('meta', 'readonly');
           const getReq = tx.objectStore('meta').get('push_meta');
-          getReq.onsuccess = () => resolve(getReq.result || null);
-          getReq.onerror = () => resolve(null);
-        } catch (e) { resolve(null); }
+          getReq.onsuccess = () => {
+            const val = getReq.result || null;
+            try { db.close(); } catch (e) {}
+            resolve(val);
+          };
+          getReq.onerror = () => {
+            try { db.close(); } catch (e) {}
+            resolve(null);
+          };
+        } catch (e) {
+          try { db.close(); } catch (err) {}
+          resolve(null);
+        }
       };
       req.onerror = () => resolve(null);
     } catch (e) { resolve(null); }
@@ -178,20 +189,24 @@ self.addEventListener('pushsubscriptionchange', (event) => {
       const meta = await readPushMeta();
       const workerUrl = (meta.workerUrl || DEFAULT_WORKER_URL).replace(/\/+$/, '');
       const deviceId = meta.deviceId;
+      if (!deviceId || !workerUrl) return;
 
-      let subscribeOpts = event.oldSubscription ? event.oldSubscription.options : null;
-      if (!subscribeOpts || !subscribeOpts.applicationServerKey) {
-        const keyRes = await fetch(`${workerUrl}/api/public-key`);
-        const keyData = await keyRes.json();
-        if (!keyRes.ok || !keyData.publicKey) return;
-        subscribeOpts = {
-          userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8ArraySW(keyData.publicKey)
-        };
+      let newSub = event.newSubscription || null;
+      if (!newSub) {
+        let subscribeOpts = event.oldSubscription ? event.oldSubscription.options : null;
+        if (!subscribeOpts || !subscribeOpts.applicationServerKey) {
+          const keyRes = await fetch(`${workerUrl}/api/public-key`);
+          const keyData = await keyRes.json().catch(() => null);
+          if (!keyRes.ok || !keyData || !keyData.publicKey) return;
+          subscribeOpts = {
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8ArraySW(keyData.publicKey)
+          };
+        }
+        newSub = await self.registration.pushManager.subscribe(subscribeOpts);
       }
 
-      const newSub = await self.registration.pushManager.subscribe(subscribeOpts);
-      if (newSub && deviceId && workerUrl) {
+      if (newSub) {
         await fetch(`${workerUrl}/api/subscribe`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
